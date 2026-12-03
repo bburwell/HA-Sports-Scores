@@ -14,6 +14,7 @@ decluttering_templates:
       - status: IN,PRE,POST     # comma separated: IN / PRE / POST
       - scoreboard: ''          # e.g. sensor.mlb_schedule
       - title: ''
+      - window_hours: 0         # 0 = no limit; e.g. 24 = only games starting within 24 h (before or after now)
     card:
       type: custom:auto-entities
       show_empty: false
@@ -28,12 +29,14 @@ decluttering_templates:
         template: |
           {%- set sb = '[[scoreboard]]' -%}
           {%- set wanted = ('[[sport]]' | lower | replace(' ', '')).split(',') -%}
+          {%- set wh = '[[window_hours]]' | float(0) -%}
           {%- set ns = namespace(rows=[]) -%}
           {%- for team in integration_entities('teamtracker') -%}
             {%- if 'team_tracker' not in team
                   and ([(state_attr(team, 'league') or '') | lower, (state_attr(team, 'league_path') or '') | lower, (state_attr(team, 'sport') or '') | lower] | select('in', wanted) | list | count > 0)
                   and states(team) in '[[status]]'.split(',')
-                  and state_attr(team, 'team_homeaway') == 'home' -%}
+                  and state_attr(team, 'team_homeaway') == 'home'
+                  and (wh == 0 or ((as_timestamp(state_attr(team, 'date'), 0) - as_timestamp(now())) | abs) <= wh * 3600) -%}
               {%- set ns.rows = ns.rows + [{'date': state_attr(team, 'date') or '', 'entity': team}] -%}
             {%- endif -%}
           {%- endfor -%}
@@ -752,56 +755,103 @@ button_card_templates:
             `, footer);
         ]]]
 views:
-  - type: masonry
-    title: Retro Cards
+  - title: Retro Cards
     path: retro-cards
     icon: mdi:scoreboard
+    type: custom:grid-layout
+    layout:
+      grid-template-columns: repeat(4, 1fr)
+      grid-gap: 12px
+      margin: 8px
+      mediaquery:
+        '(max-width: 1500px)':
+          grid-template-columns: repeat(2, 1fr)
+        '(max-width: 800px)':
+          grid-template-columns: 1fr
     cards:
-      - type: custom:decluttering-card
-        template: game_ticker
-        variables:
-          - title: LIVE
-          - title_color: '#dc2626'
-          - state_order: [IN]
-          - empty_text: NO LIVE GAMES RIGHT NOW
-      - type: custom:decluttering-card
-        template: game_ticker
-        variables:
-          - title: UP NEXT
-          - title_color: '#2563eb'
-          - state_order: [PRE]
-          - empty_text: NO GAMES IN THE NEXT 18 HOURS
-      - type: custom:decluttering-card
-        template: game_ticker
-        variables:
-          - title: FINAL
-          - title_color: '#475569'
-          - state_order: [POST]
-          - empty_text: NO RECENT FINALS
-      - type: custom:button-card
-        template: retro_scorecard
-        entity: sensor.boston_red_sox
-        triggers_update: [sensor.boston_red_sox, sensor.mlb_schedule]
-        variables:
-          scoreboard: sensor.mlb_schedule
-      - type: custom:button-card
-        template: retro_scorecard
-        entity: sensor.tampa_bay_rays
-        triggers_update: [sensor.tampa_bay_rays, sensor.mlb_schedule]
-        variables:
-          scoreboard: sensor.mlb_schedule
-      - type: custom:button-card
-        template: retro_scorecard
-        entity: sensor.denver_broncos
-        triggers_update: [sensor.denver_broncos, sensor.nfl_games]
-        variables:
-          scoreboard: sensor.nfl_games
-      - type: custom:button-card
-        template: retro_scorecard
-        entity: sensor.san_diego_padres
-        triggers_update: [sensor.san_diego_padres, sensor.mlb_schedule]
-        variables:
-          scoreboard: sensor.mlb_schedule
+
+      # ---------------- Column 1: tickers + examples ----------------
+      - type: vertical-stack
+        cards:
+          - type: markdown
+            content: <h1>Tickers</h1>
+          - type: custom:decluttering-card
+            template: game_ticker
+            variables:
+              - title: LIVE
+              - title_color: '#dc2626'
+              - state_order:
+                  - IN
+              - empty_text: NO LIVE GAMES RIGHT NOW
+          - type: custom:decluttering-card
+            template: game_ticker
+            variables:
+              - title: UP NEXT
+              - title_color: '#2563eb'
+              - state_order:
+                  - PRE
+              - empty_text: NO GAMES IN THE NEXT 18 HOURS
+          - type: custom:decluttering-card
+            template: game_ticker
+            variables:
+              - title: FINAL
+              - title_color: '#475569'
+              - state_order:
+                  - POST
+              - empty_text: NO RECENT FINALS
+          - type: markdown
+            content: <h1>Examples</h1>
+          - type: custom:button-card
+            template: retro_scorecard
+            entity: sensor.san_diego_padres
+            triggers_update:
+              - sensor.san_diego_padres
+              - sensor.mlb_schedule
+            variables:
+              scoreboard: sensor.mlb_schedule
+          - type: custom:button-card
+            template: retro_scorecard
+            entity: sensor.denver_broncos
+            triggers_update:
+              - sensor.denver_broncos
+              - sensor.nfl_games
+            variables:
+              scoreboard: sensor.nfl_games
+          - type: custom:button-card
+            template: retro_scorecard
+            entity: sensor.san_diego_fc
+
+      # ---------------- Column 2: NHL ----------------
+      - type: vertical-stack
+        cards:
+          - type: markdown
+            content: <h1>NHL Games Live</h1>
+          - type: custom:decluttering-card
+            template: retro_games
+            variables:
+              - sport: NHL
+              - status: IN
+              - scoreboard: sensor.nhl_games
+          - type: markdown
+            content: <h1>NHL Games Coming-up</h1>
+          - type: custom:decluttering-card
+            template: retro_games
+            variables:
+              - sport: NHL
+              - status: PRE
+              - scoreboard: sensor.nhl_games
+              - window_hours: 24
+          - type: markdown
+            content: <h1>NHL Games Completed</h1>
+          - type: custom:decluttering-card
+            template: retro_games
+            variables:
+              - sport: NHL
+              - status: POST
+              - scoreboard: sensor.nhl_games
+              - window_hours: 24
+
+      # ---------------- Column 3: NFL ----------------
       - type: vertical-stack
         cards:
           - type: markdown
@@ -828,62 +878,30 @@ views:
               - sport: NFL
               - status: POST
               - scoreboard: sensor.nfl_games
+
+      # ---------------- Column 4: Soccer ----------------
       - type: vertical-stack
         cards:
           - type: markdown
-            content: <h1>NBA Games Live</h1>
+            content: <h1>Soccer Games Live</h1>
           - type: custom:decluttering-card
             template: retro_games
             variables:
-              - sport: NBA
+              - sport: soccer
               - status: IN
-              - scoreboard: sensor.nba_games
           - type: markdown
-            content: <h1>NBA Games Coming-up</h1>
+            content: <h1>Soccer Games Coming-up</h1>
           - type: custom:decluttering-card
             template: retro_games
             variables:
-              - sport: NBA
+              - sport: soccer
               - status: PRE
-              - scoreboard: sensor.nba_games
+              - window_hours: 24
           - type: markdown
-            content: <h1>NBA Games Completed</h1>
+            content: <h1>Soccer Games Completed</h1>
           - type: custom:decluttering-card
             template: retro_games
             variables:
-              - sport: NBA
+              - sport: soccer
               - status: POST
-              - scoreboard: sensor.nba_games
-      - type: vertical-stack
-        cards:
-          - type: markdown
-            content: <h1>NHL Games Live</h1>
-          - type: custom:decluttering-card
-            template: retro_games
-            variables:
-              - sport: NHL
-              - status: IN
-              - scoreboard: sensor.nhl_games
-          - type: markdown
-            content: <h1>NHL Games Coming-up</h1>
-          - type: custom:decluttering-card
-            template: retro_games
-            variables:
-              - sport: NHL
-              - status: PRE
-              - scoreboard: sensor.nhl_games
-          - type: markdown
-            content: <h1>NHL Games Completed</h1>
-          - type: custom:decluttering-card
-            template: retro_games
-            variables:
-              - sport: NHL
-              - status: POST
-              - scoreboard: sensor.nhl_games
-      - type: custom:button-card
-        template: retro_scorecard
-        entity: sensor.san_diego_fc
-      - type: custom:decluttering-card
-        template: retro_games
-        variables:
-          - sport: MLS
+              - window_hours: 24

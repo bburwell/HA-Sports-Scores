@@ -17,6 +17,7 @@ decluttering_templates:
       - status: IN,PRE,POST     # comma separated: IN / PRE / POST
       - scoreboard: ''          # e.g. sensor.mlb_schedule
       - title: ''
+      - window_hours: 0         # 0 = no limit; e.g. 24 = only games starting within 24 h (before or after now)
     card:
       type: custom:auto-entities
       show_empty: false
@@ -31,12 +32,14 @@ decluttering_templates:
         template: |
           {%- set sb = '[[scoreboard]]' -%}
           {%- set wanted = ('[[sport]]' | lower | replace(' ', '')).split(',') -%}
+          {%- set wh = '[[window_hours]]' | float(0) -%}
           {%- set ns = namespace(rows=[]) -%}
           {%- for team in integration_entities('teamtracker') -%}
             {%- if 'team_tracker' not in team
                   and ([(state_attr(team, 'league') or '') | lower, (state_attr(team, 'league_path') or '') | lower, (state_attr(team, 'sport') or '') | lower] | select('in', wanted) | list | count > 0)
                   and states(team) in '[[status]]'.split(',')
-                  and state_attr(team, 'team_homeaway') == 'home' -%}
+                  and state_attr(team, 'team_homeaway') == 'home'
+                  and (wh == 0 or ((as_timestamp(state_attr(team, 'date'), 0) - as_timestamp(now())) | abs) <= wh * 3600) -%}
               {%- set ns.rows = ns.rows + [{'date': state_attr(team, 'date') or '', 'entity': team}] -%}
             {%- endif -%}
           {%- endfor -%}
