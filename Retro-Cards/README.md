@@ -282,8 +282,9 @@ Notes:
 - `leagues_only` takes league ids (`NFL`, `EPL`, `MLS`, `LIGA`, `CL` …) or league paths for `XXX` sensors
   (`eng.2`, `ger.2`, `college-baseball`).
 - When both are set, a game must match both.
-- Leagues that aren't in the template's built-in league list (e.g. EPL, Championship, college baseball) are
-  added automatically with a short label (`EPL`, `CHAMP`, `NCAABB`) and the sport's color.
+- Leagues that aren't in the template's built-in league list (e.g. EPL, La Liga, Championship, college baseball)
+  are shown automatically with a short label (`EPL`, `CHAMP`, `NCAABB`) and the sport's color — on every ticker,
+  filtered or not. Set `only_listed: true` in the `game_ticker` template to show only the listed leagues.
 - Leagues that *are* in the built-in list keep their settings — e.g. NCAAF and NCAAM are `ranked_only: true`,
   so a `football` or `basketball` bar shows only college games involving a Top-25 team. Edit `ranked_only` in
   the `game_ticker` template to change that.

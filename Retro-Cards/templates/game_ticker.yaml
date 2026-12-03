@@ -89,6 +89,7 @@ decluttering_templates:
         seconds_per_game: 7
         theme: dark
         red_zone_sensor: sensor.nfl_red_zone
+        only_listed: false          # false = also show leagues not in the list above (EPL, La Liga, CL ...) with auto labels
         exclude:
           - team_tracker
       styles:
@@ -149,7 +150,7 @@ decluttering_templates:
                 up(l.league) === up(a.league) &&
                 (!l.league_path || String(l.league_path).toLowerCase() === lp));
               if (found) return found;
-              if (!onlySports.length && !onlyLeagues.length) return null;
+              if (V.only_listed === true && !onlySports.length && !onlyLeagues.length) return null;  // only_listed: true = old behaviour
               const key = lg === 'xxx' ? lp : lg;
               return extra[key] || (extra[key] = { league: a.league, label: shortName[lp] || (lg === 'xxx' ? up(lp) : up(a.league)), accent: sportAccent[sp] || '#64748b' });
             };
