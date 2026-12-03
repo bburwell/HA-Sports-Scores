@@ -815,8 +815,9 @@ views:
             triggers_update:
               - sensor.denver_broncos
               - sensor.nfl_games
+              - sensor.nfl_games_previous
             variables:
-              scoreboard: sensor.nfl_games
+              scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: custom:button-card
             template: retro_scorecard
             entity: sensor.san_diego_fc
@@ -861,7 +862,7 @@ views:
             variables:
               - sport: NFL
               - status: IN
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: markdown
             content: <h1>NFL Games Coming-up</h1>
           - type: custom:decluttering-card
@@ -869,7 +870,7 @@ views:
             variables:
               - sport: NFL
               - status: PRE
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: markdown
             content: <h1>NFL Games Completed</h1>
           - type: custom:decluttering-card
@@ -877,7 +878,7 @@ views:
             variables:
               - sport: NFL
               - status: POST
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 
       # ---------------- Column 4: Soccer ----------------
       - type: vertical-stack

@@ -831,9 +831,9 @@ views:
               - type: custom:button-card
                 template: retro_scorecard
                 entity: sensor.los_angeles_chargers
-                triggers_update: [sensor.los_angeles_chargers, sensor.nfl_games]
+                triggers_update: [sensor.los_angeles_chargers, sensor.nfl_games, sensor.nfl_games_previous]
                 variables:
-                  scoreboard: sensor.nfl_games
+                  scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: markdown
             content: '### Every live NFL game'
           - type: custom:decluttering-card
@@ -841,7 +841,7 @@ views:
             variables:
               - sport: NFL
               - status: IN
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 
           # ---------- examples/retro_final.png ----------
           - type: markdown
