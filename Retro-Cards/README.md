@@ -207,6 +207,71 @@ The league list, favorites (gold outline), time windows (upcoming within 18 h, f
 and theme are set inside the `game_ticker` template so every ticker shares them. Live tiles show bases/outs
 (MLB), possession + down & distance and a red-zone glow from `sensor.nfl_red_zone` (NFL), and CLOSE / OT / EXTRAS badges.
 
+#### Single-sport and custom tickers
+
+Every ticker card can be narrowed with `sports` and/or `leagues_only`, and combined with `state_order`.
+Use as many bars as you like — each scrolls on its own.
+
+| Ticker | Variables |
+|---|---|
+| Soccer only (every league you track) | `sports: [soccer]` |
+| Baseball only (MLB + college baseball) | `sports: [baseball]` |
+| Football only (NFL + NCAAF) | `sports: [football]` |
+| Basketball only (NBA, WNBA, NCAAM, NCAAW) | `sports: [basketball]` |
+| Hockey only | `sports: [hockey]` |
+| Specific leagues | `leagues_only: [EPL, MLS]` |
+| English football pyramid | `leagues_only: [EPL, eng.2, eng.3, eng.4]` |
+| Live soccer only | `sports: [soccer]` + `state_order: [IN]` |
+
+```yaml
+# Soccer - all leagues
+- type: custom:decluttering-card
+  template: game_ticker
+  variables:
+    - title: SOCCER
+    - title_color: '#14b8a6'
+    - sports: [soccer]
+
+# Baseball - MLB + college baseball
+- type: custom:decluttering-card
+  template: game_ticker
+  variables:
+    - title: BASEBALL
+    - title_color: '#b91c1c'
+    - sports: [baseball]
+
+# Premier League + MLS, live and finals only
+- type: custom:decluttering-card
+  template: game_ticker
+  variables:
+    - title: EPL · MLS
+    - title_color: '#3d195b'
+    - leagues_only: [EPL, MLS]
+    - state_order: [IN, POST]
+
+# Live soccer only, with its own empty message
+- type: custom:decluttering-card
+  template: game_ticker
+  variables:
+    - title: SOCCER LIVE
+    - title_color: '#14b8a6'
+    - sports: [soccer]
+    - state_order: [IN]
+    - empty_text: NO MATCHES ON RIGHT NOW
+```
+
+Notes:
+
+- `sports` values are TeamTracker's `sport` attribute: `soccer`, `baseball`, `football`, `basketball`, `hockey`.
+- `leagues_only` takes league ids (`NFL`, `EPL`, `MLS`, `LIGA`, `CL` …) or league paths for `XXX` sensors
+  (`eng.2`, `ger.2`, `college-baseball`).
+- When both are set, a game must match both.
+- Leagues that aren't in the template's built-in league list (e.g. EPL, Championship, college baseball) are
+  added automatically with a short label (`EPL`, `CHAMP`, `NCAABB`) and the sport's color.
+- Leagues that *are* in the built-in list keep their settings — e.g. NCAAF and NCAAM are `ranked_only: true`,
+  so a `football` or `basketball` bar shows only college games involving a Top-25 team. Edit `ranked_only` in
+  the `game_ticker` template to change that.
+
 ---
 
 ## 5. What each sport shows
@@ -364,6 +429,14 @@ Gold outline = favorite team (SD, SDSU), `18` = AP ranking, CLOSE / OT / RED ZON
     - state_order: [IN]
     - empty_text: NO LIVE GAMES RIGHT NOW
 ```
+
+### Single-sport tickers
+
+Soccer only (Championship, EPL, MLS, La Liga), baseball only (college baseball + MLB) and a two-league bar:
+
+![Single-sport tickers](examples/sport_tickers.png)
+
+See [Single-sport and custom tickers](#single-sport-and-custom-tickers) for the YAML.
 
 ---
 
