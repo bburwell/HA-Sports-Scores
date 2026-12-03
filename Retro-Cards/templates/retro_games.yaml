@@ -1,0 +1,40 @@
+# Setup steps: Retro-Cards/README.md
+# retro_games - decluttering template: one retro_scorecard per game for a league/sport/status
+# Paste the retro_games: block under your existing decluttering_templates: (2-space indent).
+# Needs the retro_scorecard button-card template.
+decluttering_templates:
+  retro_games:
+    default:
+      - status: IN,PRE,POST     # comma separated: IN / PRE / POST
+      - scoreboard: ''          # e.g. sensor.mlb_schedule
+      - title: ''
+    card:
+      type: custom:auto-entities
+      show_empty: false
+      card:
+        type: custom:layout-card
+        layout_type: masonry
+        layout:
+          width: 380
+          max_cols: 4
+      card_param: cards
+      filter:
+        template: |
+          {%- set sb = '[[scoreboard]]' -%}
+          {%- set wanted = ('[[sport]]' | lower | replace(' ', '')).split(',') -%}
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for team in integration_entities('teamtracker') -%}
+            {%- if 'team_tracker' not in team
+                  and ([(state_attr(team, 'league') or '') | lower, (state_attr(team, 'league_path') or '') | lower, (state_attr(team, 'sport') or '') | lower] | select('in', wanted) | list | count > 0)
+                  and states(team) in '[[status]]'.split(',')
+                  and state_attr(team, 'team_homeaway') == 'home' -%}
+              {%- set ns.rows = ns.rows + [{'date': state_attr(team, 'date') or '', 'entity': team}] -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {%- for r in ns.rows | sort(attribute='date') -%}
+            {{ {"type": "custom:button-card",
+                "template": "retro_scorecard",
+                "entity": r.entity,
+                "triggers_update": [r.entity] + (sb.split(',') | map('trim') | select | list),
+                "variables": {"scoreboard": sb, "title": "[[title]]"}} }},
+          {%- endfor -%}

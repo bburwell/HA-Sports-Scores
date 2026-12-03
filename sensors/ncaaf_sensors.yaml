@@ -393,6 +393,7 @@
   #resource: https://site.api.espn.com/apis/site/v2/sports/football/college-football/rankings
   #resource: https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=4
   resource: https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard
+  timeout: 30
   value_template: "{{ now() }}"
   json_attributes:
       - events    
@@ -461,6 +462,7 @@
   name: NCAAf Mountain West Games 
   unique_id: sensor.ncaaf_mountain_west_games
   resource: https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=17
+  timeout: 30
   value_template: "{{ now() }}"
   json_attributes:
       - events      

@@ -804,3 +804,19 @@
   league_id: NFL
   team_id: SEA
   name: Seattle Seahawks
+
+##
+## NFL Games - last 8 days + next 7 (last week finals + this week)
+## Date-range scoreboard used by the retro cards for period/quarter scores
+## (live games + recent finals). Name gives entity sensor.nfl_games
+##
+- platform: rest
+  name: NFL Games
+  unique_id: sensor.nfl_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100&dates={{ (now() - timedelta(days=8)).strftime('%Y%m%d') }}-{{ (now() + timedelta(days=7)).strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events

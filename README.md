@@ -13,6 +13,14 @@ I would also encourage reviewing the:
     
 They are all a part of this project.
            
+## New: Retro Scorecards & Game Tickers (December 2026)
+Vintage-style game cards and scrolling score tickers built on TeamTracker, with ESPN scoreboard sensors for inning/quarter/period score boxes.
+Everything is in the **[Retro-Cards](Retro-Cards/)** folder:
+- Setup guide with examples: [Retro-Cards/README.md](Retro-Cards/README.md)
+- Full dashboard: `Retro-Cards/dashboard_full.yaml`
+- Templates: `Retro-Cards/templates/` (`retro_scorecard`, `retro_games`, `game_ticker`)
+- New sensors: `NFL Games`, `NBA Games`, `NHL Games` (date-range scoreboards), added to the `sensors/` files (reference copy in `Retro-Cards/sensors/`)
+
 ## Setup vs Kbrowns
 My setup has changed from Kbrowns in that he uses Templates (which work for most sports) where I moved most to REST sensors.  The reason was that NCAA conferences sometimes exhausted the limits and wouldn't return anything.  In the sensors directory I have the sensors I populate and are broken out, where possible, by sport.
 

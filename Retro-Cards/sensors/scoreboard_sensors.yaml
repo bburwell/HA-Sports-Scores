@@ -1,0 +1,62 @@
+##
+## Retro Cards - ESPN scoreboard sensors (reference copy)
+##
+## These blocks are already added to the live sensor files in /sensors:
+##   NFL Games -> sensors/nfl_sensors.yaml
+##   NBA Games -> sensors/nba_sensors.yaml
+##   NHL Games -> sensors/nhl_sensors.yaml
+##   timeout: 30 added to NCAAf Games / NCAAf Mountain West Games in sensors/ncaaf_sensors.yaml
+## Do NOT also include this file in configuration.yaml or you will get duplicate sensors.
+## Copy a block from here only if you set this up in another Home Assistant instance.
+##
+## Date ranges keep recent finals in the feed after ESPN rolls over to the next day/week,
+## so finished games keep their score boxes. Full restart needed after adding REST sensors.
+##
+
+# NFL - last 8 days + next 7 (last week's finals + this week) -> sensor.nfl_games
+- platform: rest
+  name: NFL Games
+  unique_id: sensor.nfl_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100&dates={{ (now() - timedelta(days=8)).strftime('%Y%m%d') }}-{{ (now() + timedelta(days=7)).strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
+
+# NBA - yesterday + today -> sensor.nba_games
+- platform: rest
+  name: NBA Games
+  unique_id: sensor.nba_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=100&dates={{ (now() - timedelta(days=1)).strftime('%Y%m%d') }}-{{ now().strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
+
+# NHL - yesterday + today -> sensor.nhl_games
+- platform: rest
+  name: NHL Games
+  unique_id: sensor.nhl_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?limit=100&dates={{ (now() - timedelta(days=1)).strftime('%Y%m%d') }}-{{ now().strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
+
+# OPTIONAL - College baseball (NCAAB), season starts mid-February -> sensor.ncaab_games
+#- platform: rest
+#  name: NCAAB Games
+#  unique_id: sensor.ncaab_games_live
+#  resource_template: >-
+#    https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?limit=200&dates={{ (now() - timedelta(days=1)).strftime('%Y%m%d') }}-{{ now().strftime('%Y%m%d') }}
+#  scan_interval: 60
+#  timeout: 30
+#  value_template: "{{ now() }}"
+#  json_attributes:
+#    - events

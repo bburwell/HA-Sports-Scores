@@ -1,0 +1,368 @@
+# Setup steps: Retro-Cards/README.md
+# game_ticker - decluttering template: scrolling TeamTracker ticker (filter by state/sport/league)
+# Paste the game_ticker: block under your existing decluttering_templates: (2-space indent).
+decluttering_templates:
+  game_ticker:
+    default:
+      - title: ''
+      - title_color: '#334155'
+      - empty_text: NO GAMES IN THE CURRENT WINDOW
+      - state_order: [IN, PRE, POST]
+      - sports: []
+      - leagues_only: []
+    card:
+      type: custom:button-card
+      show_name: false
+      show_icon: false
+      show_state: false
+      show_label: false
+      triggers_update: all
+      tap_action:
+        action: none
+      variables:
+        title: '[[title]]'
+        title_color: '[[title_color]]'
+        empty_text: '[[empty_text]]'
+        state_order: '[[state_order]]'
+        sports: '[[sports]]'
+        leagues_only: '[[leagues_only]]'
+        leagues:
+          - league: NFL
+            label: NFL
+            accent: '#2563eb'
+            enabled: true
+            teams: null
+          - league: NBA
+            label: NBA
+            accent: '#f97316'
+            enabled: true
+            teams: null
+          - league: NHL
+            label: NHL
+            accent: '#94a3b8'
+            enabled: true
+            teams: null
+          - league: MLB
+            label: MLB
+            accent: '#ef4444'
+            enabled: true
+            teams: null
+          - league: NCAAF
+            label: CFB
+            accent: '#16a34a'
+            enabled: true
+            teams: null
+            ranked_only: true
+          - league: NCAAM
+            label: NCAAM
+            accent: '#8b5cf6'
+            enabled: true
+            teams: null
+            ranked_only: true
+          - league: NCAAW
+            label: NCAAW
+            accent: '#ec4899'
+            enabled: false
+            teams: null
+            ranked_only: true
+          - league: WNBA
+            label: WNBA
+            accent: '#f59e0b'
+            enabled: true
+            teams: null
+          - league: MLS
+            label: MLS
+            accent: '#14b8a6'
+            enabled: true
+            teams: null
+          - league: NWSL
+            label: NWSL
+            accent: '#0ea5e9'
+            enabled: true
+            teams: null
+        favorites:
+          - SD
+          - SDSU
+        group_by: state
+        pre_window_hours: 18
+        post_window_hours: 14
+        seconds_per_game: 7
+        theme: dark
+        red_zone_sensor: sensor.nfl_red_zone
+        exclude:
+          - team_tracker
+      styles:
+        card:
+          - padding: 0
+          - border-radius: 14px
+          - overflow: hidden
+          - background: none
+          - border: none
+        grid:
+          - grid-template-areas: '"ticker"'
+          - grid-template-columns: 1fr
+          - grid-template-rows: auto
+        custom_fields:
+          ticker:
+            - width: 100%
+            - overflow: hidden
+      custom_fields:
+        ticker: |
+          [[[
+            const V = variables || {};
+            const leagues = (V.leagues || []).filter(l => l && l.enabled !== false);
+            const order = (V.state_order || ['IN','PRE','POST']).map(s => String(s).toUpperCase());
+            const groupBy = String(V.group_by || 'state').toLowerCase();
+            const preMs = Number(V.pre_window_hours ?? 18) * 3600e3;
+            const postMs = Number(V.post_window_hours ?? 14) * 3600e3;
+            const secPer = Math.max(2, Number(V.seconds_per_game || 7));
+            const ttlColor = V.title_color || '';
+            const theme = String(V.theme || 'dark').toLowerCase() === 'light' ? 'light' : 'dark';
+            const excl = (V.exclude || []).map(s => String(s).toLowerCase()).filter(Boolean);
+            const favs = (V.favorites || []).map(s => String(s).toUpperCase());
+            const now = Date.now();
+            const label = V.title ? `<div class="ttl">${String(V.title).replace(/[&<>"]/g, '')}</div>` : '';
+
+            const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+            const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+            const up = (s) => String(s ?? '').toUpperCase();
+
+            // ---- red zone list (template attribute may arrive as a list or a string)
+            const rzRaw = states[V.red_zone_sensor || 'sensor.nfl_red_zone']?.attributes?.teams;
+            const inRedZone = (ents) => {
+              if (!rzRaw) return false;
+              if (Array.isArray(rzRaw)) return ents.some(e => rzRaw.includes(e));
+              return ents.some(e => String(rzRaw).includes(e));
+            };
+
+            // ---- optional per-card filters: sports [soccer, hockey, ...] and leagues_only [EPL, MLS, eng.2, ...]
+            const onlySports = (Array.isArray(V.sports) ? V.sports : []).map(x => String(x).toLowerCase());
+            const onlyLeagues = (Array.isArray(V.leagues_only) ? V.leagues_only : []).map(x => String(x).toLowerCase());
+            const shortName = { 'eng.2': 'CHAMP', 'eng.3': 'LG1', 'eng.4': 'LG2', 'eng.5': 'NATL', 'ger.2': 'BUN2', 'college-baseball': 'NCAABB', 'college-softball': 'NCAASB' };
+            const sportAccent = { soccer: '#14b8a6', football: '#2563eb', basketball: '#f97316', hockey: '#94a3b8', baseball: '#ef4444' };
+            const extra = {};
+            const leagueFor = (a) => {
+              const lg = String(a.league || '').toLowerCase(), lp = String(a.league_path || '').toLowerCase(), sp = String(a.sport || '').toLowerCase();
+              if (onlySports.length && !onlySports.includes(sp)) return null;
+              if (onlyLeagues.length && !onlyLeagues.includes(lg) && !onlyLeagues.includes(lp)) return null;
+              const found = leagues.find(l =>
+                up(l.league) === up(a.league) &&
+                (!l.league_path || String(l.league_path).toLowerCase() === lp));
+              if (found) return found;
+              if (!onlySports.length && !onlyLeagues.length) return null;
+              const key = lg === 'xxx' ? lp : lg;
+              return extra[key] || (extra[key] = { league: a.league, label: shortName[lp] || (lg === 'xxx' ? up(lp) : up(a.league)), accent: sportAccent[sp] || '#64748b' });
+            };
+
+            const isRanked = (r) => { const n = num(r); return n !== null && n >= 1 && n <= 25; };
+
+            // ---- collect games from TeamTracker sensors
+            const games = new Map();
+            for (const [eid, st] of Object.entries(states)) {
+              if (!eid.startsWith('sensor.')) continue;
+              const a = st.attributes || {};
+              if (a.team_abbr === undefined || a.team_homeaway === undefined || !a.league) continue;
+              if (excl.some(x => eid.toLowerCase().includes(x))) continue;
+
+              const state = up(st.state);
+              if (!order.includes(state)) continue;
+
+              const L = leagueFor(a);
+              if (!L) continue;
+
+              const t = a.date ? new Date(a.date).getTime() : NaN;
+              if (state === 'PRE' && Number.isFinite(t) && t - now > preMs) continue;
+              if (state === 'POST' && Number.isFinite(t) && now - t > postMs) continue;
+
+              if (Array.isArray(L.teams) && L.teams.length) {
+                const want = L.teams.map(up);
+                if (!want.includes(up(a.team_abbr)) && !want.includes(up(a.opponent_abbr))) continue;
+              }
+              if (L.ranked_only && !isRanked(a.team_rank) && !isRanked(a.opponent_rank)) continue;
+
+              const side = (p) => ({
+                id: a[p + '_id'], abbr: a[p + '_abbr'], name: a[p + '_name'],
+                logo: a[p + '_logo'], score: a[p + '_score'], rank: a[p + '_rank'],
+                record: a[p + '_record'], winner: a[p + '_winner'],
+              });
+              const isHome = String(a.team_homeaway).toLowerCase() === 'home';
+              const me = side('team'), opp = side('opponent');
+              const g = {
+                L, state, t, a, eid,
+                home: isHome ? me : opp,
+                away: isHome ? opp : me,
+                fromHome: isHome,
+              };
+              const key = `${up(a.league)}|${a.event_id || [up(a.team_abbr), up(a.opponent_abbr)].sort().join('-') + '|' + (a.date || '')}`;
+              const prev = games.get(key);
+              if (!prev) { g.ents = [eid]; games.set(key, g); }
+              else {
+                const ents = [...prev.ents, eid];
+                if (isHome && !prev.fromHome) { g.ents = ents; games.set(key, g); }
+                else prev.ents = ents;
+              }
+            }
+
+            const list = [...games.values()];
+            const sRank = (s) => { const i = order.indexOf(s); return i < 0 ? 99 : i; };
+            const lRank = (g) => leagues.indexOf(g.L);
+            const tSort = (x, y) => x.state === 'POST' ? ((y.t || 0) - (x.t || 0)) : ((x.t || 0) - (y.t || 0));
+            list.sort((x, y) => groupBy === 'league'
+              ? (lRank(x) - lRank(y)) || (sRank(x.state) - sRank(y.state)) || tSort(x, y)
+              : (sRank(x.state) - sRank(y.state)) || (lRank(x) - lRank(y)) || tSort(x, y));
+
+            // ---- tile helpers
+            const fmtTime = (t) => {
+              if (!Number.isFinite(t)) return '';
+              const d = new Date(t), today = new Date();
+              const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+              return d.toDateString() === today.toDateString()
+                ? time
+                : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`;
+            };
+
+            const sportOf = (g) => String(g.a.sport || '').toLowerCase();
+
+            const badgeFor = (g) => {
+              if (g.state !== 'IN') return '';
+              const sp = sportOf(g), q = num(g.a.quarter);
+              const h = num(g.home.score), w = num(g.away.score);
+              const diff = (h !== null && w !== null) ? Math.abs(h - w) : 99;
+              if (sp === 'football' && inRedZone(g.ents)) return '<span class="bdg rz">RED ZONE</span>';
+              if (q !== null) {
+                if (sp === 'baseball' && q >= 10) return '<span class="bdg ot">EXTRAS</span>';
+                if (sp === 'football' && q >= 5) return '<span class="bdg ot">OT</span>';
+                if (sp === 'basketball' && q >= 5) return '<span class="bdg ot">OT</span>';
+                if (sp === 'hockey' && q >= 4) return '<span class="bdg ot">OT</span>';
+                if (sp === 'baseball' && q >= 7 && diff <= 1) return '<span class="bdg cl">CLOSE</span>';
+                if (sp === 'football' && q >= 4 && diff <= 8) return '<span class="bdg cl">CLOSE</span>';
+                if (sp === 'basketball' && q >= 4 && diff <= 5) return '<span class="bdg cl">CLOSE</span>';
+                if (sp === 'hockey' && q >= 3 && diff <= 1) return '<span class="bdg cl">CLOSE</span>';
+              }
+              return '';
+            };
+
+            const statusFor = (g) => {
+              const a = g.a;
+              if (g.state === 'IN') return `<span class="live">LIVE</span><span class="meta">${esc(a.clock || '')}</span>`;
+              if (g.state === 'POST') {
+                const c = String(a.clock || '');
+                return `<span class="fin">${esc(/final|cancel|postpon|suspend/i.test(c) ? c : 'FINAL')}</span>`;
+              }
+              const tv = a.tv_network ? `<span class="meta">${esc(a.tv_network)}</span>` : '';
+              return `<span class="pre">${esc(fmtTime(g.t))}</span>${tv}`;
+            };
+
+            const diamond = (a) => {
+              const b = (on) => `<i class="base ${on ? 'on' : ''}"></i>`;
+              const outs = Number(a.outs ?? 0);
+              return `<div class="bb">
+                <div class="dia">${b(a.on_second)}<div class="row2">${b(a.on_third)}${b(a.on_first)}</div></div>
+                <div class="outs">${[0,1,2].map(i => `<i class="o ${i < outs ? 'on' : ''}"></i>`).join('')}</div>
+              </div>`;
+            };
+
+            const teamRow = (g, s) => {
+              const a = g.a;
+              const showScore = g.state !== 'PRE';
+              const h = num(g.home.score), w = num(g.away.score);
+              let cls = '';
+              if (g.state === 'POST') {
+                const won = s.winner === true || (h !== null && w !== null && (s === g.home ? h > w : w > h));
+                cls = won ? 'win' : 'lose';
+              } else if (g.state === 'IN' && h !== null && w !== null && h !== w) {
+                cls = (s === g.home ? h > w : w > h) ? 'lead' : 'trail';
+              }
+              const rank = isRanked(s.rank) ? `<sup>${num(s.rank)}</sup>` : '';
+              const poss = (sportOf(g) === 'football' && g.state === 'IN' && a.possession && String(a.possession) === String(s.id))
+                ? '<span class="poss">●</span>' : '';
+              const right = showScore
+                ? `<span class="sc">${esc(s.score ?? '')}</span>`
+                : `<span class="rec">${esc(s.record || '')}</span>`;
+              const logo = s.logo ? `<img src="${esc(s.logo)}" loading="lazy">` : '<span class="nologo"></span>';
+              return `<div class="tr ${cls}">${logo}<span class="ab">${rank}${esc(s.abbr || '')}</span>${poss}${right}</div>`;
+            };
+
+            const tile = (g) => {
+              const a = g.a;
+              const fav = favs.length && (favs.includes(up(g.home.abbr)) || favs.includes(up(g.away.abbr)));
+              const rz = sportOf(g) === 'football' && g.state === 'IN' && inRedZone(g.ents);
+              const extra = (g.state === 'IN' && sportOf(g) === 'baseball') ? diamond(a) : '';
+              const dd = (g.state === 'IN' && sportOf(g) === 'football' && a.down_distance_text)
+                ? `<div class="dd">${esc(a.down_distance_text)}</div>` : '';
+              return `<div class="tile ${fav ? 'fav' : ''} ${rz ? 'rzg' : ''}" style="--acc:${esc(g.L.accent || '#64748b')}">
+                <div class="top"><span class="lg">${esc(g.L.label || g.L.league)}</span>${statusFor(g)}${badgeFor(g)}</div>
+                <div class="body"><div class="teams">${teamRow(g, g.away)}${teamRow(g, g.home)}</div>${extra}</div>
+                ${dd}
+              </div>`;
+            };
+
+            const css = `
+              <style>
+                .bar{--bg:#0f141c;--fg:#f3f4f6;--mut:rgba(243,244,246,.55);--tile:#171e29;--bd:rgba(255,255,255,.08);
+                     background:var(--bg);color:var(--fg);font-family:var(--primary-font-family,Roboto,sans-serif);
+                     border-radius:14px;border:1px solid var(--bd);overflow:hidden;display:flex;align-items:stretch;}
+                .ttl{flex:0 0 92px;display:flex;align-items:center;justify-content:center;padding:0 8px;font-size:11px;font-weight:800;letter-spacing:.12em;
+                     color:#fff;background:var(--ttl,#334155);writing-mode:horizontal-tb;}
+                .wrap,.empty{flex:1;min-width:0;}
+                .bar.light{--bg:#f4f6f9;--fg:#111827;--mut:rgba(17,24,39,.55);--tile:#ffffff;--bd:rgba(0,0,0,.09);}
+                .wrap{overflow:hidden;padding:8px 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);
+                      mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);}
+                .track{display:inline-flex;width:max-content;animation:bobscroll var(--dur) linear infinite;animation-delay:var(--delay);}
+                .wrap:hover .track{animation-play-state:paused;}
+                @keyframes bobscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+                .tile{flex:0 0 auto;min-width:150px;margin-right:10px;background:var(--tile);border:1px solid var(--bd);
+                      border-left:3px solid var(--acc);border-radius:10px;padding:6px 9px;}
+                .tile.fav{box-shadow:0 0 0 1.5px #f5c542 inset;}
+                .tile.rzg{box-shadow:0 0 10px 2px rgba(239,68,68,.7);border-color:rgba(239,68,68,.8);}
+                .top{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap;margin-bottom:4px;}
+                .lg{color:var(--acc);}
+                .live{background:#dc2626;color:#fff;padding:1px 5px;border-radius:4px;}
+                .fin{background:rgba(127,127,127,.25);padding:1px 5px;border-radius:4px;}
+                .pre{background:rgba(37,99,235,.18);color:var(--fg);padding:1px 5px;border-radius:4px;}
+                .meta{color:var(--mut);font-weight:600;}
+                .bdg{padding:1px 5px;border-radius:4px;color:#fff;}
+                .bdg.rz{background:#b91c1c;} .bdg.ot{background:#7c3aed;} .bdg.cl{background:#d97706;}
+                .body{display:flex;align-items:center;gap:8px;}
+                .teams{flex:1;display:flex;flex-direction:column;gap:2px;}
+                .tr{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--fg);}
+                .tr img,.nologo{width:18px;height:18px;object-fit:contain;flex:0 0 18px;}
+                .tr .ab{min-width:38px;}
+                .tr sup{font-size:8px;margin-right:2px;color:var(--mut);}
+                .tr .sc{margin-left:auto;font-size:15px;font-weight:800;min-width:20px;text-align:right;}
+                .tr .rec{margin-left:auto;font-size:10px;font-weight:600;color:var(--mut);}
+                .tr.win .sc{color:#22c55e;} .tr.lose{opacity:.55;} .tr.trail{opacity:.75;}
+                .poss{color:#a16207;font-size:9px;}
+                .dd{font-size:10px;color:var(--mut);margin-top:3px;white-space:nowrap;}
+                .bb{display:flex;flex-direction:column;align-items:center;gap:3px;}
+                .dia{display:flex;flex-direction:column;align-items:center;}
+                .row2{display:flex;gap:9px;margin-top:-2px;}
+                .base{width:8px;height:8px;transform:rotate(45deg);background:rgba(127,127,127,.25);border:1px solid rgba(127,127,127,.4);display:block;}
+                .base.on{background:#facc15;border-color:#facc15;}
+                .outs{display:flex;gap:3px;}
+                .o{width:5px;height:5px;border-radius:50%;background:rgba(127,127,127,.3);display:block;}
+                .o.on{background:#ef4444;}
+                .empty{padding:12px 14px;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);}
+              </style>`;
+
+            if (!list.length) {
+              return `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="empty">${esc(V.empty_text || 'NO GAMES IN THE CURRENT WINDOW')}</div></div>`;
+            }
+
+            const tiles = list.map(tile).join('');
+
+            // keep scroll position across re-renders: only rebuild HTML when the tiles change,
+            // and phase the animation off the clock so a rebuild lands where the old one was
+            const host = (this && typeof this === 'object') ? this : window;
+            const ckey = '__bobTicker_' + order.join('_') + '_' + String(V.title || '');
+            const cache = host[ckey] || (host[ckey] = {});
+            if (cache.tiles === tiles && cache.theme === theme && cache.label === label && cache.html) return cache.html;
+
+            const dur = Math.max(20, Math.min(900, list.length * secPer));
+            const delay = -((now / 1000) % dur).toFixed(2);
+            const tickerHtml = `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="wrap">
+                <div class="track" style="--dur:${dur}s;--delay:${delay}s">${tiles}${tiles}</div>
+              </div></div>`;
+            cache.tiles = tiles; cache.theme = theme; cache.label = label; cache.html = tickerHtml;
+            return tickerHtml;
+          ]]]
