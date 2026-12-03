@@ -3,8 +3,9 @@
 Vintage-scorecard game cards and scrolling score tickers for Home Assistant, driven by **TeamTracker**
 sensors, with optional ESPN scoreboard REST sensors for inning / quarter / period score boxes.
 
-Inspired by the retro card and ticker in [LiquidFXX/sports-ticker](https://github.com/LiquidFXX/sports-ticker),
-rebuilt to run on the TeamTracker sensors and ESPN REST sensors already in this repo — no extra integration needed.
+Built on top of this repo — **[bburwell/HA-Sports-Scores](https://github.com/bburwell/HA-Sports-Scores)** — and its
+existing TeamTracker sensors, ESPN REST sensors and dashboard templates. No extra integration is needed.
+See [Credits & what this builds on](#credits--what-this-builds-on) at the bottom.
 
 | File | What it is |
 |---|---|
@@ -217,6 +218,60 @@ and theme are set inside the `game_ticker` template so every ticker shares them.
 
 Canceled / postponed / suspended games show that status instead of a 0–0 final.
 
+### Supported leagues
+
+Anything with a TeamTracker sensor and a home/away opponent works. The card picks its layout from the
+sensor's `sport` attribute, so new leagues need no card changes.
+
+| League | TeamTracker sensors in this repo | Score boxes from | Status |
+|---|---|---|---|
+| NFL | `nfl_sensors.yaml` | `sensor.nfl_games` | ✅ |
+| NBA | `nba_sensors.yaml` | `sensor.nba_games` | ✅ |
+| NHL | `nhl_sensors.yaml` | `sensor.nhl_games` | ✅ |
+| MLB | `mlb_sensors.yaml` | `sensor.mlb_schedule` | ✅ |
+| WNBA | `wnba_sensors.yaml` | add a WNBA date-range sensor (same pattern as NBA) | ✅ totals; boxes optional |
+| UFL | `ufl_sensors.yaml` | add a UFL date-range sensor | ✅ totals; boxes optional |
+| NCAAF | `ncaaf_sensors.yaml` | `sensor.ncaaf_games`, conference sensors | ✅ |
+| NCAAM (men's basketball, halves) | `ncaam_sensors.yaml` | conference sensors, e.g. `sensor.ncaam_mountain_west_games` | ✅ |
+| NCAAW (women's basketball, quarters) | `ncaaw_sensors.yaml` | conference sensors | ✅ |
+| NCAAB (college **baseball**) | none yet — see below | college-baseball date-range sensor | ✅ layout ready, sensors needed |
+| Soccer (EPL, MLS, Championship, …) | `soccer_sensors.yaml` | not needed | ✅ |
+| Golf, F1, NASCAR | — | — | ❌ no home/away opponent; use the existing cards |
+
+#### College baseball (NCAAB)
+
+`ncaab_sensors.yaml` currently holds the postseason bracket sensors (regionals → CWS) fed by the Python scripts.
+For retro cards during the season (mid-February on), add TeamTracker sensors — TeamTracker has no built-in
+college-baseball league, so use the custom `XXX` league:
+
+```yaml
+- platform: teamtracker
+  league_id: XXX
+  sport_path: baseball
+  league_path: college-baseball
+  team_id: SDSU
+  name: NCAAB San Diego State Aztecs
+```
+
+and a date-range scoreboard for the inning boxes:
+
+```yaml
+- platform: rest
+  name: NCAAB Games
+  unique_id: sensor.ncaab_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/baseball/college-baseball/scoreboard?limit=200&dates={{ (now() - timedelta(days=1)).strftime('%Y%m%d') }}-{{ now().strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
+```
+
+Then `sport: college-baseball` in `retro_games` (or `leagues_only: [college-baseball]` in `game_ticker`,
+shown as **NCAABB**) with `scoreboard: sensor.ncaab_games`. Cards get the full baseball layout: innings, R/H/E,
+count, bases, outs and pitchers when ESPN provides them.
+
 ---
 
 ## 6. Troubleshooting
@@ -239,3 +294,30 @@ ESPN site API ──► TeamTracker (per team) ─────────┐
        │                                          ├──► retro_scorecard / retro_games / game_ticker
        └──► REST scoreboard sensors (events) ─────┘        (score boxes + pitchers only)
 ```
+
+---
+
+## Credits & what this builds on
+
+**[bburwell/HA-Sports-Scores](https://github.com/bburwell/HA-Sports-Scores)** (this repo) is the foundation:
+
+- **TeamTracker sensors** for every team in `sensors/*.yaml` — the data source for every card and ticker.
+- **ESPN REST scoreboard sensors** instead of large templates (see the main README) — `sensor.mlb_schedule`,
+  `sensor.ncaaf_games`, the NCAAF/NCAAM conference sensors, and the pattern the new NFL/NBA/NHL date-range
+  sensors follow.
+- **`game_stats` decluttering template** — its auto-entities loop over `integration_entities('teamtracker')`
+  (home team only, filtered by league and status, excluding `*team_tracker*`) is the basis for `retro_games`
+  and the ticker's game selection.
+- **`sensor.nfl_red_zone`** template sensor (`Template/template.yaml`) — drives the red-zone glow and badge.
+- **Live / Coming-up / Completed** dashboard layout from `Dashboards/Sports_US_Professional`.
+- The marquee tickers in the existing dashboards, which the scrolling `game_ticker` replaces.
+
+Also built on / inspired by:
+
+- Kbrown's original [Sports Standings and Scores](https://community.home-assistant.io/t/sports-standings-and-scores/547094) community project
+- [vasqued2/ha-teamtracker](https://github.com/vasqued2/ha-teamtracker) — TeamTracker integration
+- [LiquidFXX/sports-ticker](https://github.com/LiquidFXX/sports-ticker) — inspiration for the retro card and
+  ticker look (no code copied; these cards are rebuilt for TeamTracker + REST sensors)
+- [button-card](https://github.com/custom-cards/button-card), [decluttering-card](https://github.com/custom-cards/decluttering-card),
+  [auto-entities](https://github.com/thomasloven/lovelace-auto-entities), [layout-card](https://github.com/thomasloven/lovelace-layout-card)
+

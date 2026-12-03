@@ -137,7 +137,7 @@ decluttering_templates:
             // ---- optional per-card filters: sports [soccer, hockey, ...] and leagues_only [EPL, MLS, eng.2, ...]
             const onlySports = (Array.isArray(V.sports) ? V.sports : []).map(x => String(x).toLowerCase());
             const onlyLeagues = (Array.isArray(V.leagues_only) ? V.leagues_only : []).map(x => String(x).toLowerCase());
-            const shortName = { 'eng.2': 'CHAMP', 'eng.3': 'LG1', 'eng.4': 'LG2', 'eng.5': 'NATL', 'ger.2': 'BUN2' };
+            const shortName = { 'eng.2': 'CHAMP', 'eng.3': 'LG1', 'eng.4': 'LG2', 'eng.5': 'NATL', 'ger.2': 'BUN2', 'college-baseball': 'NCAABB', 'college-softball': 'NCAASB' };
             const sportAccent = { soccer: '#14b8a6', football: '#2563eb', basketball: '#f97316', hockey: '#94a3b8', baseball: '#ef4444' };
             const extra = {};
             const leagueFor = (a) => {
