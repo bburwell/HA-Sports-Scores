@@ -371,87 +371,222 @@ ESPN site API ──► TeamTracker (per team) ─────────┐
 
 ## Examples
 
-*Rendered from the templates in this repo with sample game data (team badges are placeholders — real cards show ESPN logos).*
+Each picture below is followed by the **dashboard code that produces it** — paste the cards into a view
+(Edit dashboard → Raw configuration editor, under the view's `cards:`). They need the templates from
+[section 3](#3-dashboard) in the same dashboard.
 
-**Dashboard for these examples:** [`dashboard_examples.yaml`](dashboard_examples.yaml) — one complete raw config
-(templates + a single *Retro Examples* view) laid out like the pictures: the Live / Up Next / Final tickers,
-the single-sport tickers, live and completed cards with box scores, and soccer.
+*Pictures are rendered from these templates with sample game data (team badges are placeholders — real cards
+show ESPN logos). Live, upcoming and final sections show whatever is actually happening at the moment.*
 
-1. Settings → Dashboards → **Add dashboard** → *New dashboard from scratch*.
-2. Open it → ✏️ Edit → ⋮ → **Raw configuration editor** → select all → paste `dashboard_examples.yaml` → **Save**.
-3. Hard-refresh (Ctrl+F5).
+Want them all at once? [`dashboard_examples.yaml`](dashboard_examples.yaml) is a complete dashboard
+(templates + one view) with every example on this page.
 
-It uses your real sensors, so it shows whatever is live, upcoming or final at the moment — some sections
-will be empty between games. Swap the team entities (`sensor.san_diego_padres`, `sensor.los_angeles_chargers`,
-`sensor.miami_heat`, `sensor.anaheim_ducks`, `sensor.aston_villa`, `sensor.san_diego_fc`) for your own teams.
+---
+
+### Live / Up Next / Final tickers
+
+![Live / Up Next / Final tickers](examples/game_tickers.png)
+
+```yaml
+- type: vertical-stack
+  cards:
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: LIVE
+        - title_color: '#dc2626'
+        - state_order:
+            - IN
+        - empty_text: NO LIVE GAMES RIGHT NOW
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: UP NEXT
+        - title_color: '#2563eb'
+        - state_order:
+            - PRE
+        - empty_text: NO GAMES IN THE NEXT 18 HOURS
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: FINAL
+        - title_color: '#475569'
+        - state_order:
+            - POST
+        - empty_text: NO RECENT FINALS
+```
+
+Gold outline = favorite team (SD, SDSU), small number = AP ranking, CLOSE / OT / RED ZONE badges on live games.
+
+---
+
+### Single-sport tickers
+
+![Single-sport tickers](examples/sport_tickers.png)
+
+```yaml
+- type: vertical-stack
+  cards:
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: SOCCER
+        - title_color: '#14b8a6'
+        - sports:
+            - soccer
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: BASEBALL
+        - title_color: '#b91c1c'
+        - sports:
+            - baseball
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: EPL · MLS
+        - title_color: '#3d195b'
+        - leagues_only:
+            - EPL
+            - MLS
+        - state_order:
+            - IN
+            - POST
+```
+
+---
+
+### Soccer live — ticker + every live match
+
+![Soccer live](examples/soccer_live.png)
+
+```yaml
+- type: vertical-stack
+  cards:
+    - type: custom:decluttering-card
+      template: game_ticker
+      variables:
+        - title: SOCCER LIVE
+        - title_color: '#14b8a6'
+        - sports:
+            - soccer
+        - leagues_only:
+            - EPL
+            - MLS
+            - eng.2
+        - state_order:
+            - IN
+        - empty_text: NO MATCHES ON RIGHT NOW
+    - type: markdown
+      content: <h1>Soccer Games Live</h1>
+    - type: custom:decluttering-card
+      template: retro_games
+      variables:
+        - sport: soccer
+        - status: IN
+```
+
+Soccer needs no `scoreboard` sensor — shots, possession and goals & cards (by team) come from TeamTracker.
+
+---
 
 ### Live games with box scores
-
-MLB (runs by inning, R/H/E, count, bases, outs, pitcher / batter) and NFL (points by quarter, down & distance, last play):
 
 ![Live retro cards](examples/retro_live.png)
 
 ```yaml
-- type: custom:button-card
-  template: retro_scorecard
-  entity: sensor.san_diego_padres
-  triggers_update: [sensor.san_diego_padres, sensor.mlb_schedule]
-  variables:
-    scoreboard: sensor.mlb_schedule
-
-- type: custom:decluttering-card
-  template: retro_games
-  variables:
-    - sport: NFL
-    - status: IN
-    - scoreboard: sensor.nfl_games
+- type: custom:layout-card
+  layout_type: custom:grid-layout
+  layout:
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr))
+    grid-gap: 16px
+  cards:
+    - type: custom:button-card
+      template: retro_scorecard
+      entity: sensor.san_diego_padres
+      triggers_update:
+        - sensor.san_diego_padres
+        - sensor.mlb_schedule
+      variables:
+        scoreboard: sensor.mlb_schedule
+    - type: custom:button-card
+      template: retro_scorecard
+      entity: sensor.los_angeles_chargers
+      triggers_update:
+        - sensor.los_angeles_chargers
+        - sensor.nfl_games
+      variables:
+        scoreboard: sensor.nfl_games
 ```
 
-### Completed games with box scores
+Every live game in a league instead of picked teams:
 
-NBA (quarters + total) and NHL (periods, OT and shootout, shots on goal):
+```yaml
+- type: vertical-stack
+  cards:
+    - type: markdown
+      content: <h1>NFL Games Live</h1>
+    - type: custom:decluttering-card
+      template: retro_games
+      variables:
+        - sport: NFL
+        - status: IN
+        - scoreboard: sensor.nfl_games
+```
+
+---
+
+### Completed games with box scores
 
 ![Completed retro cards](examples/retro_final.png)
 
 ```yaml
-- type: custom:decluttering-card
-  template: retro_games
-  variables:
-    - sport: NBA
-    - status: POST
-    - scoreboard: sensor.nba_games
-
-- type: custom:decluttering-card
-  template: retro_games
-  variables:
-    - sport: NHL
-    - status: POST
-    - scoreboard: sensor.nhl_games
+- type: custom:layout-card
+  layout_type: custom:grid-layout
+  layout:
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr))
+    grid-gap: 16px
+  cards:
+    - type: custom:button-card
+      template: retro_scorecard
+      entity: sensor.miami_heat
+      triggers_update:
+        - sensor.miami_heat
+        - sensor.nba_games
+      variables:
+        scoreboard: sensor.nba_games
+    - type: custom:button-card
+      template: retro_scorecard
+      entity: sensor.anaheim_ducks
+      triggers_update:
+        - sensor.anaheim_ducks
+        - sensor.nhl_games
+      variables:
+        scoreboard: sensor.nhl_games
 ```
 
-### Tickers — Live / Up Next / Final
-
-Gold outline = favorite team (SD, SDSU), `18` = AP ranking, CLOSE / OT / RED ZONE badges on live games:
-
-![Game tickers](examples/game_tickers.png)
+Every final in a league:
 
 ```yaml
-- type: custom:decluttering-card
-  template: game_ticker
-  variables:
-    - title: LIVE
-    - title_color: '#dc2626'
-    - state_order: [IN]
-    - empty_text: NO LIVE GAMES RIGHT NOW
+- type: vertical-stack
+  cards:
+    - type: markdown
+      content: <h1>NBA Games Completed</h1>
+    - type: custom:decluttering-card
+      template: retro_games
+      variables:
+        - sport: NBA
+        - status: POST
+        - scoreboard: sensor.nba_games
+    - type: markdown
+      content: <h1>NHL Games Completed</h1>
+    - type: custom:decluttering-card
+      template: retro_games
+      variables:
+        - sport: NHL
+        - status: POST
+        - scoreboard: sensor.nhl_games
 ```
-
-### Single-sport tickers
-
-Soccer only (Championship, EPL, MLS, La Liga), baseball only (college baseball + MLB) and a two-league bar:
-
-![Single-sport tickers](examples/sport_tickers.png)
-
-See [Single-sport and custom tickers](#single-sport-and-custom-tickers) for the YAML.
 
 ---
 

@@ -878,21 +878,18 @@ views:
               - status: POST
               - scoreboard: sensor.nhl_games
 
-          # ---------- soccer (goals & cards by team) ----------
+          # ---------- examples/soccer_live.png ----------
+          - type: custom:decluttering-card
+            template: game_ticker
+            variables:
+              - title: SOCCER LIVE
+              - title_color: '#14b8a6'
+              - sports: [soccer]
+              - leagues_only: [EPL, MLS, eng.2]
+              - state_order: [IN]
+              - empty_text: NO MATCHES ON RIGHT NOW
           - type: markdown
-            content: '## Soccer'
-          - type: custom:layout-card
-            layout_type: custom:grid-layout
-            layout:
-              grid-template-columns: repeat(auto-fill, minmax(380px, 1fr))
-              grid-gap: 16px
-            cards:
-              - type: custom:button-card
-                template: retro_scorecard
-                entity: sensor.aston_villa
-              - type: custom:button-card
-                template: retro_scorecard
-                entity: sensor.san_diego_fc
+            content: <h1>Soccer Games Live</h1>
           - type: custom:decluttering-card
             template: retro_games
             variables:
