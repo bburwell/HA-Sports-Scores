@@ -297,6 +297,72 @@ ESPN site API ──► TeamTracker (per team) ─────────┐
 
 ---
 
+## Examples
+
+*Rendered from the templates in this repo with sample game data (team badges are placeholders — real cards show ESPN logos).*
+
+### Live games with box scores
+
+MLB (runs by inning, R/H/E, count, bases, outs, pitcher / batter) and NFL (points by quarter, down & distance, last play):
+
+![Live retro cards](Dashboards/Retro%20Card%20Templates/examples/retro_live.png)
+
+```yaml
+- type: custom:button-card
+  template: retro_scorecard
+  entity: sensor.san_diego_padres
+  triggers_update: [sensor.san_diego_padres, sensor.mlb_schedule]
+  variables:
+    scoreboard: sensor.mlb_schedule
+
+- type: custom:decluttering-card
+  template: retro_games
+  variables:
+    - sport: NFL
+    - status: IN
+    - scoreboard: sensor.nfl_games
+```
+
+### Completed games with box scores
+
+NBA (quarters + total) and NHL (periods, OT and shootout, shots on goal):
+
+![Completed retro cards](Dashboards/Retro%20Card%20Templates/examples/retro_final.png)
+
+```yaml
+- type: custom:decluttering-card
+  template: retro_games
+  variables:
+    - sport: NBA
+    - status: POST
+    - scoreboard: sensor.nba_games
+
+- type: custom:decluttering-card
+  template: retro_games
+  variables:
+    - sport: NHL
+    - status: POST
+    - scoreboard: sensor.nhl_games
+```
+
+### Tickers — Live / Up Next / Final
+
+Gold outline = favorite team (SD, SDSU), `18` = AP ranking, CLOSE / OT / RED ZONE badges on live games:
+
+![Game tickers](Dashboards/Retro%20Card%20Templates/examples/game_tickers.png)
+
+```yaml
+- type: custom:decluttering-card
+  template: game_ticker
+  variables:
+    - title: LIVE
+    - title_color: '#dc2626'
+    - state_order: [IN]
+    - empty_text: NO LIVE GAMES RIGHT NOW
+```
+
+---
+
 ## Credits & what this builds on
 
 **[bburwell/HA-Sports-Scores](https://github.com/bburwell/HA-Sports-Scores)** (this repo) is the foundation:
