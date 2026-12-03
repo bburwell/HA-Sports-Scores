@@ -823,13 +823,14 @@
 
 ##
 ## NFL Games Previous - last week's games (finals keep their quarter boxes after ESPN moves on).
-## ESPN rejects date ranges for NFL, so this asks for week = current week - 1. Entity: sensor.nfl_games_previous
+## ESPN rejects date ranges for NFL, so this asks for week = current week - 1 (from NFL Games' week
+## attribute, or the week inside its games). Entity: sensor.nfl_games_previous
 ##
 - platform: rest
   name: NFL Games Previous
   unique_id: sensor.nfl_games_previous
   resource_template: >-
-    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100{%- set s = state_attr('sensor.nfl_games','season') or {} -%}{%- set w = ((state_attr('sensor.nfl_games','week') or {}).get('number', 2)) | int -%}{%- set t = (s.get('type', 2)) | int -%}{%- if w > 1 -%}&seasontype={{ t }}&week={{ w - 1 }}{%- elif t == 3 -%}&seasontype=2&week=18{%- else -%}&seasontype=2&week=1{%- endif -%}
+    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100{%- set ev = (state_attr('sensor.nfl_games','events') or [{}]) | first -%}{%- set wk = state_attr('sensor.nfl_games','week') or ev.get('week') or {} -%}{%- set sn = state_attr('sensor.nfl_games','season') or ev.get('season') or {} -%}{%- set w = (wk.get('number', 0)) | int -%}{%- set t = (sn.get('type', 2)) | int -%}{%- if w > 1 -%}&seasontype={{ t }}&week={{ w - 1 }}{%- elif w == 1 and t == 3 -%}&seasontype=2&week=18{%- else -%}{%- endif -%}
   scan_interval: 900
   timeout: 30
   value_template: "{{ now() }}"
