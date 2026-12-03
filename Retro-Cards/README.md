@@ -7,13 +7,17 @@ Built on top of this repo — **[bburwell/HA-Sports-Scores](https://github.com/b
 existing TeamTracker sensors, ESPN REST sensors and dashboard templates. No extra integration is needed.
 See [Credits & what this builds on](#credits--what-this-builds-on) at the bottom.
 
+Everything lives in this **`Retro-Cards/`** folder, except the live sensor changes which are in the repo's `sensors/` files.
+
 | File | What it is |
 |---|---|
-| `Dashboards/Sports_Retro_Cards_and_Tickers` | Full raw dashboard config (templates + all views) |
-| `Dashboards/Retro Card Templates/retro_scorecard.yaml` | `button_card_templates` → `retro_scorecard` (one card) |
-| `Dashboards/Retro Card Templates/retro_games.yaml` | `decluttering_templates` → `retro_games` (one card per game) |
-| `Dashboards/Retro Card Templates/game_ticker.yaml` | `decluttering_templates` → `game_ticker` (scrolling ticker) |
-| `sensors/nfl_sensors.yaml`, `nba_sensors.yaml`, `nhl_sensors.yaml` | New `NFL Games` / `NBA Games` / `NHL Games` scoreboard sensors |
+| `Retro-Cards/dashboard_full.yaml` | Full raw dashboard config (templates + all views) |
+| `Retro-Cards/templates/retro_scorecard.yaml` | `button_card_templates` → `retro_scorecard` (one card) |
+| `Retro-Cards/templates/retro_games.yaml` | `decluttering_templates` → `retro_games` (one card per game) |
+| `Retro-Cards/templates/game_ticker.yaml` | `decluttering_templates` → `game_ticker` (scrolling ticker) |
+| `Retro-Cards/sensors/scoreboard_sensors.yaml` | Reference copy of the new scoreboard sensors (+ optional college baseball) |
+| `Retro-Cards/examples/` | Example screenshots |
+| `sensors/nfl_sensors.yaml`, `nba_sensors.yaml`, `nhl_sensors.yaml` | New `NFL Games` / `NBA Games` / `NHL Games` sensors (live) |
 | `sensors/ncaaf_sensors.yaml` | `timeout: 30` added to `NCAAf Games` and `NCAAf Mountain West Games` |
 
 ---
@@ -98,7 +102,7 @@ Settings → Entities or use the `_2` id in `scoreboard:`.
 
 1. Create a new dashboard (Settings → Dashboards → Add dashboard → New dashboard from scratch).
 2. Open it → ✏️ Edit → ⋮ → **Raw configuration editor**.
-3. Select all, paste `Dashboards/Sports_Retro_Cards_and_Tickers`, **Save**.
+3. Select all, paste `Retro-Cards/dashboard_full.yaml`, **Save**.
 4. Hard-refresh the browser (Ctrl+F5).
 
 ### Option B — add the templates to an existing dashboard
@@ -106,7 +110,7 @@ Settings → Entities or use the `_2` id in `scoreboard:`.
 Raw configuration editor of your dashboard:
 
 1. `button_card_templates:` — top-level key (column 1). Paste the `retro_scorecard:` block from
-   `retro_scorecard.yaml` under it.
+   `templates/retro_scorecard.yaml` under it.
 2. `decluttering_templates:` — paste the `retro_games:` and `game_ticker:` blocks under your existing key,
    at the same 2-space indent as your other templates (e.g. `game_stats`).
 3. Never repeat a top-level key — one `decluttering_templates:`, one `button_card_templates:`, then `views:`.
@@ -305,7 +309,7 @@ ESPN site API ──► TeamTracker (per team) ─────────┐
 
 MLB (runs by inning, R/H/E, count, bases, outs, pitcher / batter) and NFL (points by quarter, down & distance, last play):
 
-![Live retro cards](Dashboards/Retro%20Card%20Templates/examples/retro_live.png)
+![Live retro cards](examples/retro_live.png)
 
 ```yaml
 - type: custom:button-card
@@ -327,7 +331,7 @@ MLB (runs by inning, R/H/E, count, bases, outs, pitcher / batter) and NFL (point
 
 NBA (quarters + total) and NHL (periods, OT and shootout, shots on goal):
 
-![Completed retro cards](Dashboards/Retro%20Card%20Templates/examples/retro_final.png)
+![Completed retro cards](examples/retro_final.png)
 
 ```yaml
 - type: custom:decluttering-card
@@ -349,7 +353,7 @@ NBA (quarters + total) and NHL (periods, OT and shootout, shots on goal):
 
 Gold outline = favorite team (SD, SDSU), `18` = AP ranking, CLOSE / OT / RED ZONE badges on live games:
 
-![Game tickers](Dashboards/Retro%20Card%20Templates/examples/game_tickers.png)
+![Game tickers](examples/game_tickers.png)
 
 ```yaml
 - type: custom:decluttering-card

@@ -1,3 +1,4 @@
+# Setup steps: Retro-Cards/README.md
 # game_ticker - decluttering template: scrolling TeamTracker ticker (filter by state/sport/league)
 # Paste the game_ticker: block under your existing decluttering_templates: (2-space indent).
 decluttering_templates:

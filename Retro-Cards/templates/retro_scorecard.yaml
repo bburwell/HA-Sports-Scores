@@ -1,3 +1,4 @@
+# Setup steps: Retro-Cards/README.md
 # retro_scorecard - custom:button-card template (one retro card per TeamTracker sensor)
 # Paste under button_card_templates: in the dashboard raw config (create the key if missing).
 button_card_templates:

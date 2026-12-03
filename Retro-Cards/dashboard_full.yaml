@@ -1,7 +1,7 @@
 # Sports - Retro Cards & Tickers (full raw dashboard config)
 # Paste into: Dashboard > Edit > three dots > Raw configuration editor (select all, paste, save)
 # Needs: button-card, decluttering-card, auto-entities, layout-card, teamtracker
-# See RETRO_CARDS.md in the repo root for setup steps.
+# See Retro-Cards/README.md for setup steps.
 decluttering_templates:
   game_stats:
     card:
