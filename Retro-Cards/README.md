@@ -18,7 +18,7 @@ Everything lives in this **`Retro-Cards/`** folder, except the live sensor chang
 | `Retro-Cards/templates/game_ticker.yaml` | `decluttering_templates` → `game_ticker` (scrolling ticker) |
 | `Retro-Cards/sensors/scoreboard_sensors.yaml` | Reference copy of the new scoreboard sensors (+ optional college baseball) |
 | `Retro-Cards/examples/` | Example screenshots |
-| `sensors/nfl_sensors.yaml`, `nba_sensors.yaml`, `nhl_sensors.yaml` | New `NFL Games` / `NBA Games` / `NHL Games` sensors (live) |
+| `sensors/nfl_sensors.yaml`, `nba_sensors.yaml`, `nhl_sensors.yaml` | New `NFL Games` + `NFL Games Previous` / `NBA Games` / `NHL Games` sensors (live) |
 | `sensors/ncaaf_sensors.yaml` | `timeout: 30` added to `NCAAf Games` and `NCAAf Mountain West Games` |
 
 ---
@@ -55,7 +55,7 @@ goals by period) and MLB pitchers come from ESPN's scoreboard `events`, so those
 
 | Sport | `scoreboard:` value | Sensor file |
 |---|---|---|
-| NFL | `sensor.nfl_games` | `nfl_sensors.yaml` (new) |
+| NFL | `sensor.nfl_games, sensor.nfl_games_previous` | `nfl_sensors.yaml` (new) |
 | NBA | `sensor.nba_games` | `nba_sensors.yaml` (new) |
 | NHL | `sensor.nhl_games` | `nhl_sensors.yaml` (new) |
 | MLB | `sensor.mlb_schedule` | `mlb_sensors.yaml` (existing — set `scan_interval: 60` in season) |
@@ -69,10 +69,11 @@ ESPN's default scoreboard rolls over to the next day (NBA/NHL) or next week (NFL
 team's last final until its next game, so a plain scoreboard sensor would no longer contain that game and the
 score boxes disappear. The new sensors request a date range instead:
 
-- **NFL** — last 8 days + next 7 (last week's finals and this week's games)
+- **NFL** — ESPN rejects date ranges for NFL, so it's two sensors: `NFL Games` (this week, default feed) and
+  `NFL Games Previous` (last week, requested by week number = current week − 1). List both in `scoreboard:`.
 - **NBA / NHL** — yesterday + today
 
-They use `resource_template`, so the range moves forward on every refresh.
+NBA and NHL use `resource_template` with dates, so the range moves forward on every refresh.
 
 ### Important settings
 
@@ -87,7 +88,7 @@ Developer Tools → Template:
 
 ```jinja
 {{ states.sensor | map(attribute='entity_id') | select('search', '_games') | list }}
-NFL: {{ (state_attr('sensor.nfl_games','events') or []) | count }} games
+NFL: {{ (state_attr('sensor.nfl_games','events') or []) | count }} games this week, {{ (state_attr('sensor.nfl_games_previous','events') or []) | count }} last week
 NBA: {{ (state_attr('sensor.nba_games','events') or []) | count }} games
 NHL: {{ (state_attr('sensor.nhl_games','events') or []) | count }} games
 ```
@@ -159,7 +160,7 @@ Add the scoreboard sensor to `triggers_update` so the score boxes refresh live.
     cycle_league: NFL          # or cycle_entities: [sensor.a, sensor.b]
     cycle_seconds: 8           # keep equal to update_interval
     cycle_status: [IN, PRE, POST]
-    scoreboard: sensor.nfl_games
+    scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 ```
 
 ### Every game in a league — `retro_games`
@@ -170,7 +171,7 @@ Add the scoreboard sensor to `triggers_update` so the score boxes refresh live.
   variables:
     - sport: NFL
     - status: IN,PRE,POST
-    - scoreboard: sensor.nfl_games
+    - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 ```
 
 | Variable | Default | Notes |
@@ -281,8 +282,11 @@ Notes:
 - `leagues_only` takes league ids (`NFL`, `EPL`, `MLS`, `LIGA`, `CL` …) or league paths for `XXX` sensors
   (`eng.2`, `ger.2`, `college-baseball`).
 - When both are set, a game must match both.
-- Leagues that aren't in the template's built-in league list (e.g. EPL, Championship, college baseball) are
-  added automatically with a short label (`EPL`, `CHAMP`, `NCAABB`) and the sport's color.
+- Leagues that aren't in the template's built-in league list (e.g. EPL, La Liga, Championship, college baseball)
+  are shown automatically with a short label (`EPL`, `CHAMP`, `NCAABB`) and the sport's color — on every ticker,
+  filtered or not. Set `only_listed: true` in the `game_ticker` template to show only the listed leagues.
+- With only 1–2 games a bar doesn't scroll (a scrolling bar needs a second copy of the tiles to loop, which
+  would show a single game twice). Change `static_max` in the `game_ticker` template to adjust.
 - Leagues that *are* in the built-in list keep their settings — e.g. NCAAF and NCAAM are `ranked_only: true`,
   so a `football` or `basketball` bar shows only college games involving a Top-25 team. Edit `ranked_only` in
   the `game_ticker` template to change that.
@@ -293,11 +297,11 @@ Notes:
 
 | | Score boxes | Extras |
 |---|---|---|
-| MLB | Innings + R/H/E | Count, bases, outs, last play, probable / current / W-L-S pitchers |
-| NFL / NCAAF | Quarters + OT | Down & distance, last play |
-| NBA | Quarters + OT | Last play |
+| MLB | Innings + R/H/E | Count, bases, outs, last play, probable / current / W-L-S pitchers, line + over/under (upcoming) |
+| NFL / NCAAF | Quarters + OT | Down & distance, last play, game leaders (pass / rush / rec), win probability (live), line + over/under (upcoming) |
+| NBA | Quarters + OT | Last play, game leaders, win probability (live), line + over/under (upcoming) |
 | NCAAM | Halves + OT | Last play |
-| NHL | Periods, OT, SO | Shots on goal |
+| NHL | Periods, OT, SO | Shots on goal, game leaders when ESPN provides them, line + over/under (upcoming) |
 | Soccer | — | Shots (on target), possession bar, goals & cards by team (with own goals) |
 
 Canceled / postponed / suspended games show that status instead of a 0–0 final.
@@ -309,7 +313,7 @@ sensor's `sport` attribute, so new leagues need no card changes.
 
 | League | TeamTracker sensors in this repo | Score boxes from | Status |
 |---|---|---|---|
-| NFL | `nfl_sensors.yaml` | `sensor.nfl_games` | ✅ |
+| NFL | `nfl_sensors.yaml` | `sensor.nfl_games`, `sensor.nfl_games_previous` | ✅ |
 | NBA | `nba_sensors.yaml` | `sensor.nba_games` | ✅ |
 | NHL | `nhl_sensors.yaml` | `sensor.nhl_games` | ✅ |
 | MLB | `mlb_sensors.yaml` | `sensor.mlb_schedule` | ✅ |
@@ -527,8 +531,9 @@ Soccer needs no `scoreboard` sensor — shots, possession and goals & cards (by 
       triggers_update:
         - sensor.los_angeles_chargers
         - sensor.nfl_games
+        - sensor.nfl_games_previous
       variables:
-        scoreboard: sensor.nfl_games
+        scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 ```
 
 Every live game in a league instead of picked teams:
@@ -543,7 +548,60 @@ Every live game in a league instead of picked teams:
       variables:
         - sport: NFL
         - status: IN
-        - scoreboard: sensor.nfl_games
+        - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
+```
+
+---
+
+### NFL game leaders
+
+Finished (and live) NFL cards add a **Game Leaders** box — top passer, rusher and receiver, tagged in their
+team's color. The data is ESPN's `competitions[0].leaders` from the same scoreboard sensors as the quarter
+boxes, so no extra sensor is needed (NBA / NHL show their leaders the same way when ESPN includes them).
+
+![NFL game leaders](examples/nfl_game_leaders.png)
+
+```yaml
+- type: custom:button-card
+  template: retro_scorecard
+  entity: sensor.seattle_seahawks
+  triggers_update:
+    - sensor.seattle_seahawks
+    - sensor.nfl_games
+    - sensor.nfl_games_previous
+  variables:
+    scoreboard: sensor.nfl_games, sensor.nfl_games_previous
+```
+
+---
+
+### Win probability and betting line
+
+Live games show a **Win Probability** bar in the teams' colors; upcoming games show the **Line** and
+**Over / Under**. Both come straight from TeamTracker (`team_win_probability`, `opponent_win_probability`,
+`odds`, `overunder`) — no extra sensors. The box only appears when ESPN provides the data:
+
+| | Win probability (live) | Line / O-U (upcoming) |
+|---|---|---|
+| NFL, college football | ✅ | ✅ |
+| NBA, WNBA, college basketball | ✅ (most games) | ✅ (most games) |
+| NHL, MLB | — | ✅ usually |
+| Soccer | — | sometimes, by league |
+
+(TeamTracker reports 0.0 / 0.0 when ESPN has no win probability; the card treats that as missing.)
+
+![Win probability and line](examples/win_probability_odds.png)
+
+```yaml
+- type: custom:button-card
+  template: retro_scorecard
+  entity: sensor.los_angeles_chargers
+  triggers_update:
+    - sensor.los_angeles_chargers
+    - sensor.nfl_games
+    - sensor.nfl_games_previous
+  variables:
+    scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 ```
 
 ---

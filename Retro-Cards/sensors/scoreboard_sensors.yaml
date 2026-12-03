@@ -13,13 +13,33 @@
 ## so finished games keep their score boxes. Full restart needed after adding REST sensors.
 ##
 
-# NFL - last 8 days + next 7 (last week's finals + this week) -> sensor.nfl_games
+##
+## NFL Games - this week (ESPN's default NFL scoreboard). Entity: sensor.nfl_games
+## The week / season attributes are used by NFL Games Previous below.
+##
 - platform: rest
   name: NFL Games
   unique_id: sensor.nfl_games_live
-  resource_template: >-
-    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100&dates={{ (now() - timedelta(days=8)).strftime('%Y%m%d') }}-{{ (now() + timedelta(days=7)).strftime('%Y%m%d') }}
+  resource: https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100
   scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
+    - week
+    - season
+
+##
+## NFL Games Previous - last week's games (finals keep their quarter boxes after ESPN moves on).
+## ESPN rejects date ranges for NFL, so this asks for week = current week - 1 (from NFL Games' week
+## attribute, or the week inside its games). Entity: sensor.nfl_games_previous
+##
+- platform: rest
+  name: NFL Games Previous
+  unique_id: sensor.nfl_games_previous
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100{%- set ev = (state_attr('sensor.nfl_games','events') or [{}]) | first -%}{%- set wk = state_attr('sensor.nfl_games','week') or ev.get('week') or {} -%}{%- set sn = state_attr('sensor.nfl_games','season') or ev.get('season') or {} -%}{%- set w = (wk.get('number', 0)) | int -%}{%- set t = (sn.get('type', 2)) | int -%}{%- if w > 1 -%}&seasontype={{ t }}&week={{ w - 1 }}{%- elif w == 1 and t == 3 -%}&seasontype=2&week=18{%- else -%}{%- endif -%}
+  scan_interval: 900
   timeout: 30
   value_template: "{{ now() }}"
   json_attributes:

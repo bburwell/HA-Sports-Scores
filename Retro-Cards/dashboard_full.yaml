@@ -135,6 +135,8 @@ decluttering_templates:
         seconds_per_game: 7
         theme: dark
         red_zone_sensor: sensor.nfl_red_zone
+        static_max: 2               # this many games or fewer = no scrolling (avoids the loop showing a game twice)
+        only_listed: false          # false = also show leagues not in the list above (EPL, La Liga, CL ...) with auto labels
         exclude:
           - team_tracker
       styles:
@@ -195,7 +197,7 @@ decluttering_templates:
                 up(l.league) === up(a.league) &&
                 (!l.league_path || String(l.league_path).toLowerCase() === lp));
               if (found) return found;
-              if (!onlySports.length && !onlyLeagues.length) return null;
+              if (V.only_listed === true && !onlySports.length && !onlyLeagues.length) return null;  // only_listed: true = old behaviour
               const key = lg === 'xxx' ? lp : lg;
               return extra[key] || (extra[key] = { league: a.league, label: shortName[lp] || (lg === 'xxx' ? up(lp) : up(a.league)), accent: sportAccent[sp] || '#64748b' });
             };
@@ -356,6 +358,8 @@ decluttering_templates:
                       mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);}
                 .track{display:inline-flex;width:max-content;animation:bobscroll var(--dur) linear infinite;animation-delay:var(--delay);}
                 .wrap:hover .track{animation-play-state:paused;}
+                .wrap.still{-webkit-mask-image:none;mask-image:none;padding-left:10px;}
+                .wrap.still .track{animation:none;}
                 @keyframes bobscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
                 .tile{flex:0 0 auto;min-width:150px;margin-right:10px;background:var(--tile);border:1px solid var(--bd);
                       border-left:3px solid var(--acc);border-radius:10px;padding:6px 9px;}
@@ -404,6 +408,13 @@ decluttering_templates:
             const cache = host[ckey] || (host[ckey] = {});
             if (cache.tiles === tiles && cache.theme === theme && cache.label === label && cache.html) return cache.html;
 
+            // short lists: no scrolling, single copy (scrolling needs a second copy to loop seamlessly)
+            const staticMax = Number(V.static_max ?? 2);
+            if (list.length <= staticMax) {
+              const still = `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="wrap still"><div class="track">${tiles}</div></div></div>`;
+              cache.tiles = tiles; cache.theme = theme; cache.label = label; cache.html = still;
+              return still;
+            }
             const dur = Math.max(20, Math.min(900, list.length * secPer));
             const delay = -((now / 1000) % dur).toFixed(2);
             const tickerHtml = `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="wrap">
@@ -556,6 +567,13 @@ button_card_templates:
               .tll{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;text-align:center;border-top:1px solid rgba(29,42,58,.25);padding-top:5px;margin-bottom:2px;}
               .tlh{font-size:10px;font-weight:800;letter-spacing:.12em;border-bottom:1px solid rgba(29,42,58,.2);padding-bottom:1px;margin-bottom:2px;}
               .ev{font-size:11px;line-height:1.5;}.ev.none2{opacity:.5}
+              .odds{display:flex;justify-content:space-around;gap:10px;font-size:15px;}.odds div{display:flex;flex-direction:column;align-items:center;gap:2px;}.odds .lbl{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;}
+              .ldr{margin:10px 12px 0;border:2px solid var(--ink);border-radius:6px;padding:6px 8px 4px;}
+              .lrow{display:grid;grid-template-columns:62px 38px 1fr auto;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;border-top:1px solid rgba(29,42,58,.15);}
+              .ll{font-size:8.5px;letter-spacing:.14em;font-weight:700;color:#b3261e;}
+              .lt{color:var(--paper);font-size:9.5px;font-weight:800;text-align:center;border-radius:3px;padding:1px 0;}
+              .ln i{font-size:9.5px;opacity:.65;font-style:normal;}
+              .lv{font-family:var(--primary-font-family,Roboto,sans-serif);font-size:10.5px;opacity:.85;text-align:right;}
             </style>`;
 
           const shell = (inner, footer) => `${css}<div class="sc" style="--paper:${paper};--ink:${ink};--team:${cTeam};--team2:${cTeam2};--opp:${cOpp}">
@@ -663,6 +681,25 @@ button_card_templates:
             if (sog(awayP) || sog(homeP)) hockeyBox = `<div class="soc"><div class="srow"><span>${sog(awayP) ?? '–'}</span><span class="lbl">SHOTS ON GOAL</span><span>${sog(homeP) ?? '–'}</span></div></div>`;
           }
 
+          // ---- win probability (live) and betting line (upcoming), from TeamTracker
+          let oddsBox = '';
+          const pct = (v) => { const n = num(v); return n === null ? null : (n <= 1 ? n * 100 : n); };
+          const wpMe = pct(a.team_win_probability), wpOp = pct(a.opponent_win_probability);
+          // TeamTracker reports 0.0 for both when ESPN has no win probability -> treat as missing
+          if (state === 'IN' && !special && ((wpMe ?? 0) > 0 || (wpOp ?? 0) > 0)) {
+            const me100 = wpMe ?? (100 - wpOp), op100 = wpOp ?? (100 - wpMe);
+            const wa = isHome ? op100 : me100, wh = isHome ? me100 : op100;
+            oddsBox = `<div class="soc">
+                <div class="srow"><span>${Math.round(wa)}%</span><span class="lbl">WIN PROBABILITY</span><span>${Math.round(wh)}%</span></div>
+                <div class="pbar" style="margin-bottom:2px"><span style="width:${wa}%;background:${away.c}"></span><span style="width:${wh}%;background:${home.c}"></span></div>
+              </div>`;
+          } else if (state === 'PRE' && (a.odds || a.overunder)) {
+            oddsBox = `<div class="soc"><div class="odds">
+                ${a.odds ? `<div><span class="lbl">LINE</span><b>${esc(a.odds)}</b></div>` : ''}
+                ${a.overunder ? `<div><span class="lbl">OVER / UNDER</span><b>${esc(a.overunder)}</b></div>` : ''}
+              </div></div>`;
+          }
+
           // ---- scoreboard sensor match (line score + pitchers)
           const sbList = String(V.scoreboard || '').split(',').map(x => x.trim()).filter(Boolean);
           const events = sbList.flatMap(x => states[x]?.attributes?.events || []);
@@ -712,6 +749,23 @@ button_card_templates:
             lineScore = `<div class="lp" style="opacity:.6">score boxes: ${esc(why)}</div>`;
           }
 
+          // ---- game leaders (NFL / NBA / NHL ... from the scoreboard's competitions[0].leaders)
+          let leadersBox = '';
+          if (comp && Array.isArray(comp.leaders) && comp.leaders.length && !isBaseball && state !== 'PRE' && !special) {
+            const teamOf = (id) => [cHome, cAway].find(c => String(c?.team?.id ?? c?.id) === String(id));
+            const rows = comp.leaders.slice(0, 3).map(cat => {
+              const l = cat?.leaders?.[0]; if (!l) return '';
+              const c = teamOf(l.team?.id ?? l.athlete?.team?.id);
+              const ab = c?.team?.abbreviation || '';
+              const clr = up(ab) === up(a.team_abbr) ? 'var(--team)' : 'var(--opp)';
+              const lbl = String(cat.shortDisplayName || cat.displayName || cat.name || '').replace(/ leader$/i, '').toUpperCase();
+              const who = l.athlete?.shortName || l.athlete?.displayName || '';
+              const pos = l.athlete?.position?.abbreviation || '';
+              return `<div class="lrow"><span class="ll">${esc(lbl)}</span><span class="lt" style="background:${clr}">${esc(ab)}</span><span class="ln"><b>${esc(who)}</b>${pos ? ` <i>${esc(pos)}</i>` : ''}</span><span class="lv">${esc(l.displayValue || '')}</span></div>`;
+            }).join('');
+            if (rows) leadersBox = `<div class="ldr"><div class="tll" style="border-top:none;padding-top:0">GAME LEADERS</div>${rows}</div>`;
+          }
+
           // ---- pitchers (baseball only)
           let pitch = '';
           if (isBaseball && comp) {
@@ -749,8 +803,10 @@ button_card_templates:
               <div class="sub">${esc(sub)}</div>
               <div class="match">${sideHtml(away)}${mid}${sideHtml(home)}</div>
               ${lastPlay}
+              ${oddsBox}
               ${soccerBox}${hockeyBox}
               ${lineScore}
+              ${leadersBox}
               ${pitch}
             `, footer);
         ]]]
@@ -815,8 +871,9 @@ views:
             triggers_update:
               - sensor.denver_broncos
               - sensor.nfl_games
+              - sensor.nfl_games_previous
             variables:
-              scoreboard: sensor.nfl_games
+              scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: custom:button-card
             template: retro_scorecard
             entity: sensor.san_diego_fc
@@ -861,7 +918,7 @@ views:
             variables:
               - sport: NFL
               - status: IN
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: markdown
             content: <h1>NFL Games Coming-up</h1>
           - type: custom:decluttering-card
@@ -869,7 +926,7 @@ views:
             variables:
               - sport: NFL
               - status: PRE
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
           - type: markdown
             content: <h1>NFL Games Completed</h1>
           - type: custom:decluttering-card
@@ -877,7 +934,7 @@ views:
             variables:
               - sport: NFL
               - status: POST
-              - scoreboard: sensor.nfl_games
+              - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 
       # ---------------- Column 4: Soccer ----------------
       - type: vertical-stack
