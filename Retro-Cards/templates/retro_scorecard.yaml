@@ -145,6 +145,12 @@ button_card_templates:
               .tll{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;text-align:center;border-top:1px solid rgba(29,42,58,.25);padding-top:5px;margin-bottom:2px;}
               .tlh{font-size:10px;font-weight:800;letter-spacing:.12em;border-bottom:1px solid rgba(29,42,58,.2);padding-bottom:1px;margin-bottom:2px;}
               .ev{font-size:11px;line-height:1.5;}.ev.none2{opacity:.5}
+              .ldr{margin:10px 12px 0;border:2px solid var(--ink);border-radius:6px;padding:6px 8px 4px;}
+              .lrow{display:grid;grid-template-columns:62px 38px 1fr auto;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;border-top:1px solid rgba(29,42,58,.15);}
+              .ll{font-size:8.5px;letter-spacing:.14em;font-weight:700;color:#b3261e;}
+              .lt{color:var(--paper);font-size:9.5px;font-weight:800;text-align:center;border-radius:3px;padding:1px 0;}
+              .ln i{font-size:9.5px;opacity:.65;font-style:normal;}
+              .lv{font-family:var(--primary-font-family,Roboto,sans-serif);font-size:10.5px;opacity:.85;text-align:right;}
             </style>`;
 
           const shell = (inner, footer) => `${css}<div class="sc" style="--paper:${paper};--ink:${ink};--team:${cTeam};--team2:${cTeam2};--opp:${cOpp}">
@@ -301,6 +307,23 @@ button_card_templates:
             lineScore = `<div class="lp" style="opacity:.6">score boxes: ${esc(why)}</div>`;
           }
 
+          // ---- game leaders (NFL / NBA / NHL ... from the scoreboard's competitions[0].leaders)
+          let leadersBox = '';
+          if (comp && Array.isArray(comp.leaders) && comp.leaders.length && !isBaseball && state !== 'PRE' && !special) {
+            const teamOf = (id) => [cHome, cAway].find(c => String(c?.team?.id ?? c?.id) === String(id));
+            const rows = comp.leaders.slice(0, 3).map(cat => {
+              const l = cat?.leaders?.[0]; if (!l) return '';
+              const c = teamOf(l.team?.id ?? l.athlete?.team?.id);
+              const ab = c?.team?.abbreviation || '';
+              const clr = up(ab) === up(a.team_abbr) ? 'var(--team)' : 'var(--opp)';
+              const lbl = String(cat.shortDisplayName || cat.displayName || cat.name || '').replace(/ leader$/i, '').toUpperCase();
+              const who = l.athlete?.shortName || l.athlete?.displayName || '';
+              const pos = l.athlete?.position?.abbreviation || '';
+              return `<div class="lrow"><span class="ll">${esc(lbl)}</span><span class="lt" style="background:${clr}">${esc(ab)}</span><span class="ln"><b>${esc(who)}</b>${pos ? ` <i>${esc(pos)}</i>` : ''}</span><span class="lv">${esc(l.displayValue || '')}</span></div>`;
+            }).join('');
+            if (rows) leadersBox = `<div class="ldr"><div class="tll" style="border-top:none;padding-top:0">GAME LEADERS</div>${rows}</div>`;
+          }
+
           // ---- pitchers (baseball only)
           let pitch = '';
           if (isBaseball && comp) {
@@ -340,6 +363,7 @@ button_card_templates:
               ${lastPlay}
               ${soccerBox}${hockeyBox}
               ${lineScore}
+              ${leadersBox}
               ${pitch}
             `, footer);
         ]]]

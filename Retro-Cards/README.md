@@ -295,10 +295,10 @@ Notes:
 | | Score boxes | Extras |
 |---|---|---|
 | MLB | Innings + R/H/E | Count, bases, outs, last play, probable / current / W-L-S pitchers |
-| NFL / NCAAF | Quarters + OT | Down & distance, last play |
-| NBA | Quarters + OT | Last play |
+| NFL / NCAAF | Quarters + OT | Down & distance, last play, game leaders (pass / rush / rec) |
+| NBA | Quarters + OT | Last play, game leaders |
 | NCAAM | Halves + OT | Last play |
-| NHL | Periods, OT, SO | Shots on goal |
+| NHL | Periods, OT, SO | Shots on goal, game leaders when ESPN provides them |
 | Soccer | — | Shots (on target), possession bar, goals & cards by team (with own goals) |
 
 Canceled / postponed / suspended games show that status instead of a 0–0 final.
@@ -546,6 +546,28 @@ Every live game in a league instead of picked teams:
         - sport: NFL
         - status: IN
         - scoreboard: sensor.nfl_games, sensor.nfl_games_previous
+```
+
+---
+
+### NFL game leaders
+
+Finished (and live) NFL cards add a **Game Leaders** box — top passer, rusher and receiver, tagged in their
+team's color. The data is ESPN's `competitions[0].leaders` from the same scoreboard sensors as the quarter
+boxes, so no extra sensor is needed (NBA / NHL show their leaders the same way when ESPN includes them).
+
+![NFL game leaders](examples/nfl_game_leaders.png)
+
+```yaml
+- type: custom:button-card
+  template: retro_scorecard
+  entity: sensor.seattle_seahawks
+  triggers_update:
+    - sensor.seattle_seahawks
+    - sensor.nfl_games
+    - sensor.nfl_games_previous
+  variables:
+    scoreboard: sensor.nfl_games, sensor.nfl_games_previous
 ```
 
 ---
