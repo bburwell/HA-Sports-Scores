@@ -1,0 +1,344 @@
+# retro_scorecard - custom:button-card template (one retro card per TeamTracker sensor)
+# Paste under button_card_templates: in the dashboard raw config (create the key if missing).
+button_card_templates:
+  retro_scorecard:
+    show_name: false
+    show_icon: false
+    show_state: false
+    show_label: false
+    tap_action:
+      action: more-info
+    variables:
+      scoreboard: ''          # ESPN scoreboard sensor (events attr) for line score + pitchers
+      title: ''               # blank = "<TEAM NAME> <SPORT>"
+      color: ''               # header color override (hex)
+      color2: ''              # stripe / accent override (hex)
+      paper: '#f6ecd2'
+      ink: '#1d2a3a'
+    styles:
+      card:
+        - padding: 0
+        - border-radius: 18px
+        - overflow: hidden
+        - background: none
+        - border: none
+      grid:
+        - grid-template-areas: '"main"'
+        - grid-template-columns: 1fr
+      custom_fields:
+        main:
+          - width: 100%
+    custom_fields:
+      main: |
+        [[[
+          const V = variables || {};
+          // ---- optional rotate mode: cycle_league (e.g. NFL) or cycle_entities (list)
+          let st = entity, cycleInfo = '';
+          const cList = Array.isArray(V.cycle_entities) ? V.cycle_entities.filter(e => states[e]) : [];
+          if (V.cycle_league || cList.length) {
+            const want = (V.cycle_status || ['IN', 'PRE', 'POST']).map(x => String(x).toUpperCase());
+            let pool = cList.length ? cList : Object.keys(states).filter(e => {
+              if (!e.startsWith('sensor.') || e.includes('team_tracker')) return false;
+              const at = states[e].attributes || {};
+              if (at.team_homeaway === undefined || String(at.league || '').toUpperCase() !== String(V.cycle_league).toUpperCase()) return false;
+              if (V.cycle_home_only !== false && String(at.team_homeaway).toLowerCase() !== 'home') return false;
+              return want.includes(String(states[e].state).toUpperCase());
+            });
+            const rank = { IN: 0, PRE: 1, POST: 2 };
+            pool = pool.sort((x, y) => {
+              const sx = rank[String(states[x].state).toUpperCase()] ?? 3, sy = rank[String(states[y].state).toUpperCase()] ?? 3;
+              return (sx - sy) || String(states[x].attributes.date || '').localeCompare(String(states[y].attributes.date || '')) || x.localeCompare(y);
+            });
+            if (pool.length) {
+              const secs = Math.max(2, Number(V.cycle_seconds || 8));
+              const i = Math.floor(Date.now() / 1000 / secs) % pool.length;
+              st = states[pool[i]];
+              cycleInfo = `${i + 1} / ${pool.length}`;
+            }
+          }
+          const ent = st?.entity_id;
+          const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+          const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+          const up = (s) => String(s ?? '').toUpperCase();
+          const paper = V.paper || '#f6ecd2';
+          const ink = V.ink || '#1d2a3a';
+
+          if (!st) return `<div style="padding:16px">Entity not found: ${esc(ent)}</div>`;
+          const a = st.attributes || {};
+          const state = up(st.state);
+          const sport = String(a.sport || '').toLowerCase();
+          const isBaseball = sport === 'baseball';
+
+          // ---- colors: tracked team uses its own colors, opponent uses ink
+          const hex = (c) => { const s = String(c || ''); return /^#?[0-9a-f]{6}$/i.test(s) ? (s.startsWith('#') ? s : '#' + s) : null; };
+          const teamC = hex(V.color) || hex(a.team_colors?.[0]) || '#2f241d';
+          const teamC2 = hex(V.color2) || hex(a.team_colors?.[1]) || '#c8102e';
+          const oppC = hex(a.opponent_colors?.[0]) || ink;
+          // very light team colors (e.g. white) don't read on paper — fall back to ink
+          const lum = (h) => { const n = parseInt(h.slice(1), 16); return (0.299*((n>>16)&255) + 0.587*((n>>8)&255) + 0.114*(n&255)) / 255; };
+          const safe = (h) => lum(h) > 0.8 ? ink : h;
+          const cTeam = safe(teamC), cTeam2 = safe(teamC2), cOpp = safe(oppC);
+
+          const sportWord = ({ baseball: 'BASEBALL', football: 'FOOTBALL', basketball: 'BASKETBALL', hockey: 'HOCKEY', soccer: 'SOCCER' })[sport] || '';
+              const title = V.title || `${up(a.team_long_name || a.team_name || 'Home Team')} ${sportWord}`.trim();
+
+          const css = `
+            <style>
+              .sc{
+                  background:var(--paper);color:var(--ink);font-family:Georgia,'Times New Roman',serif;
+                  border:3px solid var(--ink);border-radius:18px;overflow:hidden;position:relative;
+                  background-image:radial-gradient(rgba(29,42,58,.06) 1px,transparent 1px);background-size:6px 6px;}
+              .hdr{background:var(--team);color:var(--paper);text-align:center;padding:8px 10px 7px;
+                   border-bottom:3px double var(--paper);outline:3px solid var(--team);}
+              .hdr .t{font-size:13px;letter-spacing:.32em;font-weight:700;}
+              .hdr .s{font-size:9px;letter-spacing:.28em;opacity:.85;margin-top:2px;}
+              .stripe{height:6px;background:repeating-linear-gradient(90deg,var(--team2) 0 14px,var(--paper) 14px 20px);}
+              .status{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 2px;}
+              .pill{border:2px solid var(--ink);border-radius:999px;padding:2px 12px;font-size:11px;font-weight:700;letter-spacing:.2em;}
+              .pill.live{background:#b3261e;color:var(--paper);border-color:#b3261e;}
+              .pill.final{background:var(--ink);color:var(--paper);}
+              .sub{font-size:11px;font-style:italic;text-align:center;opacity:.8;}
+              .match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding:8px 14px 4px;}
+              .side{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;}
+              .badge{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+                     background:var(--paper);border:3px solid currentColor;box-shadow:0 0 0 3px var(--paper),0 0 0 5px currentColor;}
+              .badge img{width:42px;height:42px;object-fit:contain;}
+              .ab{font-size:24px;font-weight:700;letter-spacing:.04em;margin-top:6px;}
+              .nm{font-size:10px;letter-spacing:.14em;text-transform:uppercase;}
+              .rec{font-size:10px;opacity:.7;}
+              .score{font-family:'Rockwell','Roboto Slab','Courier New',serif;font-size:46px;font-weight:800;line-height:1;}
+              .mid{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:84px;}
+              .vs{width:30px;height:30px;transform:rotate(45deg);border:2px solid var(--ink);display:flex;align-items:center;justify-content:center;}
+              .vs span{transform:rotate(-45deg);font-size:10px;font-weight:700;}
+              .dia{position:relative;width:46px;height:46px;}
+              .b{position:absolute;width:12px;height:12px;transform:rotate(45deg);border:2px solid var(--ink);background:transparent;}
+              .b.on{background:#b3261e;border-color:#b3261e;}
+              .b2{left:17px;top:2px}.b3{left:3px;top:16px}.b1{left:31px;top:16px}
+              .cnt{font-size:10px;letter-spacing:.08em;font-weight:700;}
+              .dots i{display:inline-block;width:7px;height:7px;border-radius:50%;border:1.5px solid var(--ink);margin:0 1px;}
+              .dots i.on{background:#b3261e;border-color:#b3261e;}
+              .lp{margin:4px 14px 0;font-size:11px;font-style:italic;text-align:center;opacity:.85;}
+              .ls{margin:10px 12px 0;border:2px solid var(--ink);border-radius:6px;overflow:hidden;}
+              .ls table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed;}
+              .ls th{background:var(--ink);color:var(--paper);font-weight:700;font-size:10px;padding:3px 0;}
+              .ls td{text-align:center;padding:4px 0;border-top:1px solid rgba(29,42,58,.25);}
+              .ls td+td,.ls th+th{border-left:1px solid rgba(29,42,58,.18);}
+              .ls th:first-child,.ls td:first-child{width:46px;}
+              .ls td.tm{font-weight:700;color:var(--paper);}
+              .ls td.tot{font-weight:800;background:rgba(29,42,58,.07);}
+              .ls td.cur{background:rgba(179,38,30,.15);}
+              .pit{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 12px 0;}
+              .pit.three{grid-template-columns:1fr 1fr 1fr;}
+              .pb{border:1.5px solid var(--ink);border-radius:6px;padding:5px 6px;text-align:center;}
+              .pb .l{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;}
+              .pb .n{font-size:13px;font-weight:700;margin-top:2px;}
+              .pb .x{font-size:10px;opacity:.75;font-family:var(--primary-font-family,Roboto,sans-serif);}
+              .ftr{margin-top:12px;background:var(--ink);color:var(--paper);font-size:10px;letter-spacing:.12em;
+                   text-align:center;padding:6px 8px;border-top:3px solid var(--team2);text-transform:uppercase;}
+              .none{padding:18px 14px 10px;text-align:center;}
+              .soc{margin:10px 12px 0;border:2px solid var(--ink);border-radius:6px;padding:6px 8px;}
+              .srow{display:grid;grid-template-columns:1fr auto 1fr;font-size:13px;font-weight:700;padding:2px 0;}
+              .srow span:last-child{text-align:right}.srow .lbl{font-size:8.5px;letter-spacing:.18em;color:#b3261e;align-self:center;}
+              .pbar{display:flex;height:6px;border:1px solid var(--ink);border-radius:3px;overflow:hidden;margin:3px 0 6px;}
+              .tl{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+              .tll{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;text-align:center;border-top:1px solid rgba(29,42,58,.25);padding-top:5px;margin-bottom:2px;}
+              .tlh{font-size:10px;font-weight:800;letter-spacing:.12em;border-bottom:1px solid rgba(29,42,58,.2);padding-bottom:1px;margin-bottom:2px;}
+              .ev{font-size:11px;line-height:1.5;}.ev.none2{opacity:.5}
+            </style>`;
+
+          const shell = (inner, footer) => `${css}<div class="sc" style="--paper:${paper};--ink:${ink};--team:${cTeam};--team2:${cTeam2};--opp:${cOpp}">
+              <div class="stripe"></div>
+              <div class="hdr"><div class="t" style="${title.length > 24 ? `font-size:${title.length > 32 ? 10 : 11}px;letter-spacing:${title.length > 32 ? .14 : .2}em` : ``}">★ ${esc(title)} ★</div><div class="s">${esc(up(a.league_name || a.league || ''))}${a.season ? ' · ' + esc(String(a.season).replace(/-{2,}/g, ' – ').replace(/-/g, ' ')) : ''}</div></div>
+              ${inner}
+              <div class="ftr">${footer || '&nbsp;'}</div>
+            </div>`;
+
+          // ---- no game on the schedule
+          if (!a.opponent_abbr || ['NOT_FOUND', 'BYE'].includes(state) || st.state === 'unavailable') {
+            return shell(`<div class="none">
+                ${a.team_logo ? `<div class="badge" style="color:var(--team);margin:0 auto"><img src="${esc(a.team_logo)}"></div>` : ''}
+                <div class="ab" style="color:var(--team)">${esc(a.team_abbr || '')}</div>
+                <div class="rec">${esc(a.team_record || '')}</div>
+                <div class="status"><span class="pill">${state === 'BYE' ? 'BYE' : 'NO GAME SCHEDULED'}</span></div>
+                ${a.api_message ? `<div class="sub">${esc(a.api_message)}</div>` : ''}
+              </div>`, isBaseball ? 'See you at the ballpark' : 'See you at the game');
+          }
+
+          // ---- home / away from TeamTracker
+          const isHome = String(a.team_homeaway).toLowerCase() === 'home';
+          const me = { abbr: a.team_abbr, name: a.team_name, logo: a.team_logo, rec: a.team_record, score: a.team_score, rank: a.team_rank, c: 'var(--team)' };
+          const op = { abbr: a.opponent_abbr, name: a.opponent_name, logo: a.opponent_logo, rec: a.opponent_record, score: a.opponent_score, rank: a.opponent_rank, c: 'var(--opp)' };
+          const away = isHome ? op : me, home = isHome ? me : op;
+
+          // ---- status line
+          const t = a.date ? new Date(a.date) : null;
+          const when = t ? `${t.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · ${t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+          let pill = '', sub = '';
+          const special = /(cancel|postpon|suspend|forfeit|abandon|delay)/i.test(String(a.clock || ''));
+          if (state === 'IN') { pill = '<span class="pill live">● LIVE</span>'; sub = a.clock || ''; }
+          else if (special) { pill = `<span class="pill">${esc(up(a.clock))}</span>`; sub = when; }
+          else if (state === 'POST') { pill = '<span class="pill final">FINAL</span>'; sub = /final/i.test(a.clock || '') && !/^final$/i.test(a.clock) ? a.clock : when; }
+          else { pill = '<span class="pill">UP NEXT</span>'; sub = [when, a.kickoff_in].filter(Boolean).join(' · '); }
+
+          const showScore = state !== 'PRE' && !special;
+          const rankTxt = (r) => { const n = num(r); return n && n <= 25 ? `#${n} ` : ''; };
+          const sideHtml = (s) => `<div class="side" style="color:${s.c}">
+              <div class="badge">${s.logo ? `<img src="${esc(s.logo)}">` : ''}</div>
+              <div class="ab">${rankTxt(s.rank)}${esc(s.abbr || '')}</div>
+              <div class="nm">${esc(s.name || '')}</div>
+              <div class="rec">${esc(s.rec || '')}</div>
+            </div>`;
+
+          // ---- middle: live baseball count/bases/outs, otherwise scores or VS diamond
+          let mid = '';
+          if (showScore) {
+            mid = `<div class="mid">
+              <div style="display:flex;gap:10px;align-items:baseline">
+                <span class="score" style="color:${away.c}">${esc(away.score ?? 0)}</span>
+                <span style="font-size:20px;opacity:.5">–</span>
+                <span class="score" style="color:${home.c}">${esc(home.score ?? 0)}</span>
+              </div>`;
+            if (state === 'IN' && isBaseball) {
+              const outs = Number(a.outs ?? 0);
+              mid += `<div class="dia">
+                  <i class="b b2 ${a.on_second ? 'on' : ''}"></i><i class="b b3 ${a.on_third ? 'on' : ''}"></i><i class="b b1 ${a.on_first ? 'on' : ''}"></i>
+                </div>
+                <div class="cnt">${esc(a.balls ?? 0)}-${esc(a.strikes ?? 0)}
+                  <span class="dots">${[0,1,2].map(i => `<i class="${i < outs ? 'on' : ''}"></i>`).join('')}</span></div>`;
+            } else if (state === 'IN' && a.down_distance_text) {
+              mid += `<div class="cnt">${esc(a.down_distance_text)}</div>`;
+            }
+            mid += '</div>';
+          } else {
+            mid = `<div class="mid"><div class="vs"><span>VS</span></div></div>`;
+          }
+
+          const isSoccer = sport === 'soccer';
+          const lastPlay = (state === 'IN' && a.last_play && !isSoccer) ? `<div class="lp">“${esc(a.last_play)}”</div>` : '';
+
+          // ---- soccer: possession, shots and goal/card timeline (all from TeamTracker)
+          let soccerBox = '';
+          if (isSoccer && state !== 'PRE' && !special) {
+            const lp = String(a.last_play || '');
+            const pm = lp.match(/^(\S+) ([\d.]+)%, (\S+) ([\d.]+)%;/);
+            const possOf = (abbr) => pm ? (up(pm[1]) === up(abbr) ? pm[2] : (up(pm[3]) === up(abbr) ? pm[4] : null)) : null;
+            const evs = [...lp.matchAll(/(\d+'(?:\+\d+')?)\s+([^:]+?):\s+(.+?)\s+\(([^)]+)\)/g)]
+              .map(m => ({ min: m[1], type: m[2].trim(), who: m[3].trim(), team: up(m[4]) }));
+            const icon = (t) => /own goal/i.test(t) ? '⚽ (OG)' : /goal|scored/i.test(t) ? '⚽' : /red/i.test(t) ? '🟥' : /yellow/i.test(t) ? '🟨' : '';
+            const keep = evs.filter(e => icon(e.type));
+            const col = (abbr, clr) => keep.filter(e => e.team === up(abbr))
+              .map(e => `<div class="ev" style="color:${clr}">${icon(e.type)} <b>${esc(e.min)}</b> ${esc(e.who)}</div>`).join('') || '<div class="ev none2">—</div>';
+            const shots = (p) => {
+              const t = a[p + '_total_shots'], o = a[p + '_shots_on_target'];
+              return (t !== undefined && t !== null && t !== '') ? `${esc(t)}${(o !== undefined && o !== null && o !== '') ? ` (${esc(o)})` : ''}` : '–';
+            };
+            const awayP = isHome ? 'opponent' : 'team', homeP = isHome ? 'team' : 'opponent';
+            const pa = possOf(away.abbr), ph = possOf(home.abbr);
+            const possBar = (pa && ph) ? `<div class="pbar"><span style="width:${num(pa)}%;background:${away.c}"></span><span style="width:${num(ph)}%;background:${home.c}"></span></div>` : '';
+            const hasShots = ['team', 'opponent'].some(p => a[p + '_total_shots'] !== undefined && a[p + '_total_shots'] !== null && a[p + '_total_shots'] !== '');
+              if (hasShots || pm || keep.length) soccerBox = `<div class="soc">
+                <div class="srow"><span>${shots(awayP)}</span><span class="lbl">SHOTS (ON TARGET)</span><span>${shots(homeP)}</span></div>
+                ${(pa && ph) ? `<div class="srow"><span>${esc(pa)}%</span><span class="lbl">POSSESSION</span><span>${esc(ph)}%</span></div>${possBar}` : ''}
+                <div class="tll">GOALS &amp; CARDS</div><div class="tl"><div class="tlh" style="color:${away.c}">${esc(away.abbr)}</div><div class="tlh" style="color:${home.c};text-align:right">${esc(home.abbr)}</div><div>${col(away.abbr, away.c)}</div><div style="text-align:right">${col(home.abbr, home.c)}</div></div>
+              </div>`;
+          }
+
+          // ---- hockey: shots on goal (TeamTracker)
+          let hockeyBox = '';
+          if (sport === 'hockey' && state !== 'PRE' && !special) {
+            const sog = (p) => num(a[p + '_shots_on_target']);
+            const awayP = isHome ? 'opponent' : 'team', homeP = isHome ? 'team' : 'opponent';
+            if (sog(awayP) || sog(homeP)) hockeyBox = `<div class="soc"><div class="srow"><span>${sog(awayP) ?? '–'}</span><span class="lbl">SHOTS ON GOAL</span><span>${sog(homeP) ?? '–'}</span></div></div>`;
+          }
+
+          // ---- scoreboard sensor match (line score + pitchers)
+          const sbList = String(V.scoreboard || '').split(',').map(x => x.trim()).filter(Boolean);
+          const events = sbList.flatMap(x => states[x]?.attributes?.events || []);
+          const abbrs = [up(a.team_abbr), up(a.opponent_abbr)];
+          const ev = events.find(e => a.event_id && String(e.id) === String(a.event_id))
+            || events.find(e => {
+                 const cs = e?.competitions?.[0]?.competitors || [];
+                 const ab = cs.map(c => up(c?.team?.abbreviation));
+                 return abbrs.every(x => ab.includes(x));
+               });
+          const comp = ev?.competitions?.[0];
+          const cHome = comp?.competitors?.find(c => c.homeAway === 'home');
+          const cAway = comp?.competitors?.find(c => c.homeAway === 'away');
+
+          let lineScore = '';
+          if (comp && cHome && cAway && state !== 'PRE' && !special) {
+            const per = (c) => {
+              const m = {};
+              (c?.linescores || []).forEach((ls, i) => { m[Number(ls.period ?? (i + 1))] = ls.displayValue ?? ls.value; });
+              return m;
+            };
+            const pa = per(cAway), ph = per(cHome);
+            const maxP = Math.max(0, ...Object.keys(pa).map(Number), ...Object.keys(ph).map(Number));
+            const base = isBaseball ? 9 : (sport === 'hockey' ? 3 : ((sport === 'soccer' || up(a.league) === 'NCAAM') ? 2 : 4));
+            const n = Math.max(base, maxP);
+            const cur = state === 'IN' ? num(a.quarter) : null;
+            const stat = (c, k) => c?.[k] ?? (c?.statistics || []).find(s => s.name === k || s.abbreviation === k)?.displayValue ?? '';
+            const label = (i) => isBaseball ? i : (i <= base ? i : (sport === 'hockey' && i === base + 2 && /regular/i.test(String(a.season || '')) ? 'SO' : 'OT' + (i - base > 1 ? (i - base) : '')));
+            const head = `<tr><th></th>${Array.from({ length: n }, (_, i) => `<th>${label(i + 1)}</th>`).join('')}
+              ${isBaseball ? '<th>R</th><th>H</th><th>E</th>' : '<th>T</th>'}</tr>`;
+            const row = (c, m, col) => `<tr><td class="tm" style="background:${col}">${esc(c?.team?.abbreviation || '')}</td>
+              ${Array.from({ length: n }, (_, i) => `<td class="${cur === i + 1 ? 'cur' : ''}">${m[i + 1] ?? (cur && i + 1 > cur ? '' : (state === 'POST' || (cur && i + 1 < cur) ? '–' : ''))}</td>`).join('')}
+              <td class="tot">${esc(c?.score ?? '')}</td>
+              ${isBaseball ? `<td class="tot">${esc(stat(c, 'hits'))}</td><td class="tot">${esc(stat(c, 'errors'))}</td>` : ''}</tr>`;
+            const colFor = (c) => up(c?.team?.abbreviation) === up(a.team_abbr) ? 'var(--team)' : 'var(--opp)';
+            lineScore = `<div class="ls"><table>${head}${row(cAway, pa, colFor(cAway))}${row(cHome, ph, colFor(cHome))}</table></div>`;
+          }
+
+          // ---- tell the user why the score boxes are missing
+          if (!lineScore && sbList.length && state !== 'PRE' && !isSoccer && !special) {
+            const missing = sbList.filter(x => !states[x]);
+            const empty = sbList.filter(x => states[x] && !Array.isArray(states[x].attributes?.events));
+            const why = missing.length ? `${missing.join(', ')} not found`
+              : empty.length ? `${empty.join(', ')} has no events attribute`
+              : !ev ? `game not in ${sbList.join(', ')} (${events.length} games there)`
+              : 'no period scores in feed yet';
+            lineScore = `<div class="lp" style="opacity:.6">score boxes: ${esc(why)}</div>`;
+          }
+
+          // ---- pitchers (baseball only)
+          let pitch = '';
+          if (isBaseball && comp) {
+            const nm = (ath) => ath?.shortName || ath?.displayName || ath?.fullName || '';
+            const box = (l, n, x) => n ? `<div class="pb"><div class="l">${l}</div><div class="n">${esc(n)}</div>${x ? `<div class="x">${esc(x)}</div>` : ''}</div>` : '';
+            if (state === 'POST') {
+              const fa = comp?.status?.featuredAthletes || ev?.status?.featuredAthletes || [];
+              const get = (k) => fa.find(f => f.name === k);
+              const w = get('winningPitcher'), l = get('losingPitcher'), s = get('savingPitcher');
+              const rec = (f) => (f?.statistics || []).map(x => x.displayValue).filter(Boolean).slice(0, 2).join(', ');
+              const boxes = [box('WINNING PITCHER', nm(w?.athlete), rec(w)), box('LOSING PITCHER', nm(l?.athlete), rec(l)), box('SAVE', nm(s?.athlete), rec(s))].filter(Boolean);
+              if (boxes.length) pitch = `<div class="pit ${boxes.length === 3 ? 'three' : ''}">${boxes.join('')}</div>`;
+            } else if (state === 'IN') {
+              const sit = comp?.situation || {};
+              const boxes = [box('PITCHING', nm(sit.pitcher?.athlete), sit.pitcher?.summary), box('AT BAT', nm(sit.batter?.athlete), sit.batter?.summary)].filter(Boolean);
+              if (boxes.length) pitch = `<div class="pit">${boxes.join('')}</div>`;
+            }
+          }
+          if (isBaseball && state === 'PRE') {
+            const prob = (c) => c?.probables?.[0];
+            if (comp && (prob(cAway) || prob(cHome))) {
+              const nm = (p) => p?.athlete?.shortName || p?.athlete?.displayName || 'TBD';
+              const rec = (p) => p?.record || (p?.statistics || []).map(x => x.displayValue).filter(Boolean).slice(0, 2).join(', ');
+              pitch = `<div class="pit">
+                  <div class="pb"><div class="l">${esc(up(cAway?.team?.abbreviation))} PROBABLE</div><div class="n">${esc(nm(prob(cAway)))}</div><div class="x">${esc(rec(prob(cAway)) || '')}</div></div>
+                  <div class="pb"><div class="l">${esc(up(cHome?.team?.abbreviation))} PROBABLE</div><div class="n">${esc(nm(prob(cHome)))}</div><div class="x">${esc(rec(prob(cHome)) || '')}</div></div>
+                </div>`;
+            }
+          }
+
+          const footer = [cycleInfo, a.venue, a.location, a.tv_network].filter(Boolean).map(esc).join(' · ');
+
+          return shell(`
+              <div class="status">${pill}</div>
+              <div class="sub">${esc(sub)}</div>
+              <div class="match">${sideHtml(away)}${mid}${sideHtml(home)}</div>
+              ${lastPlay}
+              ${soccerBox}${hockeyBox}
+              ${lineScore}
+              ${pitch}
+            `, footer);
+        ]]]

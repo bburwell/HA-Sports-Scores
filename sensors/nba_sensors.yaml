@@ -344,3 +344,19 @@
   league_id: NBA
   team_id: MEM
   name: Memphis Grizzlies
+
+##
+## NBA Games - yesterday + today
+## Date-range scoreboard used by the retro cards for period/quarter scores
+## (live games + recent finals). Name gives entity sensor.nba_games
+##
+- platform: rest
+  name: NBA Games
+  unique_id: sensor.nba_games_live
+  resource_template: >-
+    https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?limit=100&dates={{ (now() - timedelta(days=1)).strftime('%Y%m%d') }}-{{ now().strftime('%Y%m%d') }}
+  scan_interval: 60
+  timeout: 30
+  value_template: "{{ now() }}"
+  json_attributes:
+    - events
