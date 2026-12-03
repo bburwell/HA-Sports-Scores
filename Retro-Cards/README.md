@@ -11,7 +11,7 @@ Everything lives in this **`Retro-Cards/`** folder, except the live sensor chang
 
 | File | What it is |
 |---|---|
-| `Retro-Cards/dashboard_full.yaml` | Full raw dashboard config (templates + all views) |
+| `Retro-Cards/dashboard_full.yaml` | Retro Cards dashboard: the three templates + one *Retro Cards* view (tickers, team cards, NFL / NBA / NHL / MLS sections) |
 | `Retro-Cards/dashboard_examples.yaml` | Ready-to-paste dashboard that produces the example pictures |
 | `Retro-Cards/templates/retro_scorecard.yaml` | `button_card_templates` → `retro_scorecard` (one card) |
 | `Retro-Cards/templates/retro_games.yaml` | `decluttering_templates` → `retro_games` (one card per game) |
@@ -115,7 +115,7 @@ Raw configuration editor of your dashboard:
 1. `button_card_templates:` — top-level key (column 1). Paste the `retro_scorecard:` block from
    `templates/retro_scorecard.yaml` under it.
 2. `decluttering_templates:` — paste the `retro_games:` and `game_ticker:` blocks under your existing key,
-   at the same 2-space indent as your other templates (e.g. `game_stats`).
+   at the same 2-space indent as your other templates.
 3. Never repeat a top-level key — one `decluttering_templates:`, one `button_card_templates:`, then `views:`.
 
 > **Indentation gotcha:** the card code lives in `[[[ ... ]]]` blocks. If any extra line (even a comment) ends
