@@ -11,7 +11,7 @@ Everything lives in this **`Retro-Cards/`** folder, except the live sensor chang
 
 | File | What it is |
 |---|---|
-| `Retro-Cards/dashboard_full.yaml` | Retro Cards dashboard: the three templates + one *Retro Cards* view (tickers, team cards, NFL / NBA / NHL / MLS sections) |
+| `Retro-Cards/dashboard_full.yaml` | Retro Cards dashboard: the three templates + one 4-column *Retro Cards* view — tickers & examples · NHL · NFL · Soccer (2 columns on smaller screens, 1 on phones) |
 | `Retro-Cards/dashboard_examples.yaml` | Ready-to-paste dashboard that produces the example pictures |
 | `Retro-Cards/templates/retro_scorecard.yaml` | `button_card_templates` → `retro_scorecard` (one card) |
 | `Retro-Cards/templates/retro_games.yaml` | `decluttering_templates` → `retro_games` (one card per game) |
@@ -179,8 +179,20 @@ Add the scoreboard sensor to `triggers_update` so the score boxes refresh live.
 | `status` | `IN,PRE,POST` | Any of `IN`, `PRE`, `POST`, comma separated |
 | `scoreboard` | `''` | Same as above |
 | `title` | `''` | Fixed header text on every card |
+| `window_hours` | `0` (no limit) | Only games starting within this many hours of now (before or after). Handy for `PRE` / `POST` in busy leagues, e.g. `24` for soccer or NHL |
 
 One card per game (home team's sensor, so no duplicates), sorted by start time, masonry up to 4 across.
+
+Example — soccer matches in the next 24 hours only:
+
+```yaml
+- type: custom:decluttering-card
+  template: retro_games
+  variables:
+    - sport: soccer
+    - status: PRE
+    - window_hours: 24
+```
 Teams on a bye (`BYE`) are not shown. Use a panel view or full-width grid column so cards can spread out.
 
 Common soccer league ids: `EPL`, `LIGA`, `SERA`, `BUND`, `LIG1`, `CL`, `MLS`, `NWSL`, `WC`;
