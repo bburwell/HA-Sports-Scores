@@ -137,6 +137,7 @@ decluttering_templates:
         seconds_per_game: 7
         theme: dark
         red_zone_sensor: sensor.nfl_red_zone
+        static_max: 2               # this many games or fewer = no scrolling (avoids the loop showing a game twice)
         only_listed: false          # false = also show leagues not in the list above (EPL, La Liga, CL ...) with auto labels
         exclude:
           - team_tracker
@@ -359,6 +360,8 @@ decluttering_templates:
                       mask-image:linear-gradient(90deg,transparent,#000 3%,#000 97%,transparent);}
                 .track{display:inline-flex;width:max-content;animation:bobscroll var(--dur) linear infinite;animation-delay:var(--delay);}
                 .wrap:hover .track{animation-play-state:paused;}
+                .wrap.still{-webkit-mask-image:none;mask-image:none;padding-left:10px;}
+                .wrap.still .track{animation:none;}
                 @keyframes bobscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
                 .tile{flex:0 0 auto;min-width:150px;margin-right:10px;background:var(--tile);border:1px solid var(--bd);
                       border-left:3px solid var(--acc);border-radius:10px;padding:6px 9px;}
@@ -407,6 +410,13 @@ decluttering_templates:
             const cache = host[ckey] || (host[ckey] = {});
             if (cache.tiles === tiles && cache.theme === theme && cache.label === label && cache.html) return cache.html;
 
+            // short lists: no scrolling, single copy (scrolling needs a second copy to loop seamlessly)
+            const staticMax = Number(V.static_max ?? 2);
+            if (list.length <= staticMax) {
+              const still = `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="wrap still"><div class="track">${tiles}</div></div></div>`;
+              cache.tiles = tiles; cache.theme = theme; cache.label = label; cache.html = still;
+              return still;
+            }
             const dur = Math.max(20, Math.min(900, list.length * secPer));
             const delay = -((now / 1000) % dur).toFixed(2);
             const tickerHtml = `${css}<div class="bar ${theme}" style="--ttl:${ttlColor}">${label}<div class="wrap">
