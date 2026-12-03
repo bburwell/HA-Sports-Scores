@@ -145,6 +145,7 @@ button_card_templates:
               .tll{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;text-align:center;border-top:1px solid rgba(29,42,58,.25);padding-top:5px;margin-bottom:2px;}
               .tlh{font-size:10px;font-weight:800;letter-spacing:.12em;border-bottom:1px solid rgba(29,42,58,.2);padding-bottom:1px;margin-bottom:2px;}
               .ev{font-size:11px;line-height:1.5;}.ev.none2{opacity:.5}
+              .odds{display:flex;justify-content:space-around;gap:10px;font-size:15px;}.odds div{display:flex;flex-direction:column;align-items:center;gap:2px;}.odds .lbl{font-size:8.5px;letter-spacing:.18em;color:#b3261e;font-weight:700;}
               .ldr{margin:10px 12px 0;border:2px solid var(--ink);border-radius:6px;padding:6px 8px 4px;}
               .lrow{display:grid;grid-template-columns:62px 38px 1fr auto;align-items:center;gap:6px;font-size:11.5px;padding:3px 0;border-top:1px solid rgba(29,42,58,.15);}
               .ll{font-size:8.5px;letter-spacing:.14em;font-weight:700;color:#b3261e;}
@@ -258,6 +259,25 @@ button_card_templates:
             if (sog(awayP) || sog(homeP)) hockeyBox = `<div class="soc"><div class="srow"><span>${sog(awayP) ?? '–'}</span><span class="lbl">SHOTS ON GOAL</span><span>${sog(homeP) ?? '–'}</span></div></div>`;
           }
 
+          // ---- win probability (live) and betting line (upcoming), from TeamTracker
+          let oddsBox = '';
+          const pct = (v) => { const n = num(v); return n === null ? null : (n <= 1 ? n * 100 : n); };
+          const wpMe = pct(a.team_win_probability), wpOp = pct(a.opponent_win_probability);
+          // TeamTracker reports 0.0 for both when ESPN has no win probability -> treat as missing
+          if (state === 'IN' && !special && ((wpMe ?? 0) > 0 || (wpOp ?? 0) > 0)) {
+            const me100 = wpMe ?? (100 - wpOp), op100 = wpOp ?? (100 - wpMe);
+            const wa = isHome ? op100 : me100, wh = isHome ? me100 : op100;
+            oddsBox = `<div class="soc">
+                <div class="srow"><span>${Math.round(wa)}%</span><span class="lbl">WIN PROBABILITY</span><span>${Math.round(wh)}%</span></div>
+                <div class="pbar" style="margin-bottom:2px"><span style="width:${wa}%;background:${away.c}"></span><span style="width:${wh}%;background:${home.c}"></span></div>
+              </div>`;
+          } else if (state === 'PRE' && (a.odds || a.overunder)) {
+            oddsBox = `<div class="soc"><div class="odds">
+                ${a.odds ? `<div><span class="lbl">LINE</span><b>${esc(a.odds)}</b></div>` : ''}
+                ${a.overunder ? `<div><span class="lbl">OVER / UNDER</span><b>${esc(a.overunder)}</b></div>` : ''}
+              </div></div>`;
+          }
+
           // ---- scoreboard sensor match (line score + pitchers)
           const sbList = String(V.scoreboard || '').split(',').map(x => x.trim()).filter(Boolean);
           const events = sbList.flatMap(x => states[x]?.attributes?.events || []);
@@ -361,6 +381,7 @@ button_card_templates:
               <div class="sub">${esc(sub)}</div>
               <div class="match">${sideHtml(away)}${mid}${sideHtml(home)}</div>
               ${lastPlay}
+              ${oddsBox}
               ${soccerBox}${hockeyBox}
               ${lineScore}
               ${leadersBox}

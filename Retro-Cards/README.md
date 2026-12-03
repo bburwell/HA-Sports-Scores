@@ -297,11 +297,11 @@ Notes:
 
 | | Score boxes | Extras |
 |---|---|---|
-| MLB | Innings + R/H/E | Count, bases, outs, last play, probable / current / W-L-S pitchers |
-| NFL / NCAAF | Quarters + OT | Down & distance, last play, game leaders (pass / rush / rec) |
-| NBA | Quarters + OT | Last play, game leaders |
+| MLB | Innings + R/H/E | Count, bases, outs, last play, probable / current / W-L-S pitchers, line + over/under (upcoming) |
+| NFL / NCAAF | Quarters + OT | Down & distance, last play, game leaders (pass / rush / rec), win probability (live), line + over/under (upcoming) |
+| NBA | Quarters + OT | Last play, game leaders, win probability (live), line + over/under (upcoming) |
 | NCAAM | Halves + OT | Last play |
-| NHL | Periods, OT, SO | Shots on goal, game leaders when ESPN provides them |
+| NHL | Periods, OT, SO | Shots on goal, game leaders when ESPN provides them, line + over/under (upcoming) |
 | Soccer | — | Shots (on target), possession bar, goals & cards by team (with own goals) |
 
 Canceled / postponed / suspended games show that status instead of a 0–0 final.
@@ -567,6 +567,37 @@ boxes, so no extra sensor is needed (NBA / NHL show their leaders the same way w
   entity: sensor.seattle_seahawks
   triggers_update:
     - sensor.seattle_seahawks
+    - sensor.nfl_games
+    - sensor.nfl_games_previous
+  variables:
+    scoreboard: sensor.nfl_games, sensor.nfl_games_previous
+```
+
+---
+
+### Win probability and betting line
+
+Live games show a **Win Probability** bar in the teams' colors; upcoming games show the **Line** and
+**Over / Under**. Both come straight from TeamTracker (`team_win_probability`, `opponent_win_probability`,
+`odds`, `overunder`) — no extra sensors. The box only appears when ESPN provides the data:
+
+| | Win probability (live) | Line / O-U (upcoming) |
+|---|---|---|
+| NFL, college football | ✅ | ✅ |
+| NBA, WNBA, college basketball | ✅ (most games) | ✅ (most games) |
+| NHL, MLB | — | ✅ usually |
+| Soccer | — | sometimes, by league |
+
+(TeamTracker reports 0.0 / 0.0 when ESPN has no win probability; the card treats that as missing.)
+
+![Win probability and line](examples/win_probability_odds.png)
+
+```yaml
+- type: custom:button-card
+  template: retro_scorecard
+  entity: sensor.los_angeles_chargers
+  triggers_update:
+    - sensor.los_angeles_chargers
     - sensor.nfl_games
     - sensor.nfl_games_previous
   variables:
