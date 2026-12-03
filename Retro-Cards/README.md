@@ -12,6 +12,7 @@ Everything lives in this **`Retro-Cards/`** folder, except the live sensor chang
 | File | What it is |
 |---|---|
 | `Retro-Cards/dashboard_full.yaml` | Full raw dashboard config (templates + all views) |
+| `Retro-Cards/dashboard_examples.yaml` | Ready-to-paste dashboard that produces the example pictures |
 | `Retro-Cards/templates/retro_scorecard.yaml` | `button_card_templates` → `retro_scorecard` (one card) |
 | `Retro-Cards/templates/retro_games.yaml` | `decluttering_templates` → `retro_games` (one card per game) |
 | `Retro-Cards/templates/game_ticker.yaml` | `decluttering_templates` → `game_ticker` (scrolling ticker) |
@@ -97,6 +98,8 @@ Settings → Entities or use the `_2` id in `scoreboard:`.
 ---
 
 ## 3. Dashboard
+
+> Just want to see it working? Paste [`dashboard_examples.yaml`](dashboard_examples.yaml) into a new dashboard — see [Examples](#examples).
 
 ### Option A — use the whole dashboard
 
@@ -369,6 +372,18 @@ ESPN site API ──► TeamTracker (per team) ─────────┐
 ## Examples
 
 *Rendered from the templates in this repo with sample game data (team badges are placeholders — real cards show ESPN logos).*
+
+**Dashboard for these examples:** [`dashboard_examples.yaml`](dashboard_examples.yaml) — one complete raw config
+(templates + a single *Retro Examples* view) laid out like the pictures: the Live / Up Next / Final tickers,
+the single-sport tickers, live and completed cards with box scores, and soccer.
+
+1. Settings → Dashboards → **Add dashboard** → *New dashboard from scratch*.
+2. Open it → ✏️ Edit → ⋮ → **Raw configuration editor** → select all → paste `dashboard_examples.yaml` → **Save**.
+3. Hard-refresh (Ctrl+F5).
+
+It uses your real sensors, so it shows whatever is live, upcoming or final at the moment — some sections
+will be empty between games. Swap the team entities (`sensor.san_diego_padres`, `sensor.los_angeles_chargers`,
+`sensor.miami_heat`, `sensor.anaheim_ducks`, `sensor.aston_villa`, `sensor.san_diego_fc`) for your own teams.
 
 ### Live games with box scores
 
